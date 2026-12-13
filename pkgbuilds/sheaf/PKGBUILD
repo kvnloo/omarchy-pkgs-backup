@@ -1,0 +1,43 @@
+# Maintainer: Yann Talhouarne <talhouarne.yann@gmail.com>
+
+pkgname=sheaf
+pkgver=0.2.2
+pkgrel=1
+pkgdesc='Native PDF viewer, signer, and page workbench for Omarchy'
+arch=('x86_64' 'aarch64')
+url='https://github.com/yanntalhouarne/sheaf'
+license=('MIT')
+options=('!debug')
+depends=(
+  'ghostscript'
+  'hicolor-icon-theme'
+  'noto-fonts'
+  'poppler-qt6'
+  'qpdf'
+  'qt6-base'
+  'qt6-declarative'
+  'qt6-imageformats'
+  'qt6-svg'
+  'qt6-wayland'
+  'xdg-desktop-portal'
+)
+makedepends=('cmake' 'gcc' 'make' 'pkgconf')
+checkdepends=('python')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('96a18d9d68f57c73f5e509447bd58c430ef592684cb253fea2d80106b47926ee')
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  ./bin/build
+}
+
+check() {
+  cd "$srcdir/$pkgname-$pkgver"
+  ctest --test-dir build --output-on-failure --no-tests=error
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  DESTDIR="$pkgdir" cmake --install build --prefix /usr
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}
