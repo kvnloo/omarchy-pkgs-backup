@@ -13,22 +13,23 @@ diff --git a/drivers/thunderbolt/Makefile b/drivers/thunderbolt/Makefile
 diff --git a/drivers/thunderbolt/domain.c b/drivers/thunderbolt/domain.c
 --- a/drivers/thunderbolt/domain.c
 +++ b/drivers/thunderbolt/domain.c
-@@ -888,6 +888,7 @@ int tb_domain_init(void)
- 	tb_configfs_init();
- 	tb_debugfs_init();
- 	tb_acpi_init();
-+	tb_apple_ar_pm_init();
- 
- 	ret = tb_xdomain_init();
+@@ -896,6 +896,8 @@ int tb_domain_init(void)
  	if (ret)
-@@ -913,6 +914,7 @@ void tb_domain_exit(void)
+ 		goto err_xdomain;
+ 
++	tb_apple_ar_pm_init();
++
+ 	return 0;
+ 
+ err_xdomain:
+@@ -909,6 +911,7 @@ err_acpi:
+ 
+ void tb_domain_exit(void)
+ {
++	tb_apple_ar_pm_exit();
+ 	bus_unregister(&tb_bus_type);
  	ida_destroy(&tb_domain_ida);
  	tb_nvm_exit();
- 	tb_xdomain_exit();
-+	tb_apple_ar_pm_exit();
- 	tb_acpi_exit();
- 	tb_debugfs_exit();
- 	tb_configfs_exit();
 diff --git a/drivers/thunderbolt/tb.h b/drivers/thunderbolt/tb.h
 --- a/drivers/thunderbolt/tb.h
 +++ b/drivers/thunderbolt/tb.h
