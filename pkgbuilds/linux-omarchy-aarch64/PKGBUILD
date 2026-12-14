@@ -9,7 +9,7 @@
 pkgbase=linux-omarchy-aarch64
 _kernel=linux-omarchy
 pkgver=7.3.8
-pkgrel=14
+pkgrel=15
 # NVIDIA's open kernel modules ship prebuilt as $_kernel-nvidia-open, built in
 # this recipe so every kernel lands with modules for it and nobody compiles
 # them through DKMS on a kernel update. Keep this version and the patches in
@@ -833,6 +833,8 @@ source=(
   3091-platform-arm64-asus-glymur-ec-Sync-battery-RSOC-and-handle-SCI-events.patch
   3093-thunderbolt-qcom-skip-duplicate-connect-on-an-active-USB4-lane.patch
   3094-PCI-qcom-wait-for-the-internal-JHL9480-link-on-Surface-Pro.patch
+  3095-clk-qcom-gcc-x1e80100-Add-QSPI-clocks.patch
+  3096-spi-qcom-qspi-Add-Mica-bounded-firmware-flash-support.patch
   # xpadneo module, built against this kernel for $_kernel-xpadneo.
   xpadneo-${_xpadneover}.tar.gz::https://github.com/atar-axis/xpadneo/archive/v${_xpadneover}.tar.gz
 )
@@ -1658,8 +1660,10 @@ sha256sums=('92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec'
             'de0dc350308dcc70e5015bb741067ee2414e36d89e0d3ab5f76f463b46722c4f'
             'ee42c0945a60bd4b9c57cb42549925f6e624edbbe9362cb25f61e234d3b9be10'
             '4b8d7c21ec1fc290dead2db8ead508254979d330bf34d670aef261f3225a0d78'
+            '1f0debf84a8f6d80d7314230429d56845d21fa7c71e89217c5aeab815bb0378d'
+            '011ef877cbafa31124891e30df15cc4d58581c3752aaecd363e8f8a977ce6290'
             '084c1ef57b4567c54cb4e4c01c9ae47b180c59a001457ad1e0ed574fdd09b59b')
-sha256sums_aarch64=('45ac4c8ab4dae3a3947d28cdeeeaa283562555a9ce2bb7b046f91e9caf2ef2f2')
+sha256sums_aarch64=('6b5021688af8a04bbd2cdf53bf7c073a614cb0195afdc816a77a4f969deb439c')
 b2sums=('5873e9fbacb6f5e5e8fbea280bd0372bc3b4dfd532716ec64910fda23191e7890e9b63e7da2eb9349211e3bf8f7e33a55f5385c6febd389a78b49498e00971ad'
         'SKIP'
         '60eac409f1ba50fe319f6b3aa5b0af81bc7ce5628ca41c1af346a6d5ef0fc9c577527742d1f70ece7e07ea410fcd112b32d64f0a05af5b532f27b62e5e7d837a'
@@ -2476,8 +2480,10 @@ b2sums=('5873e9fbacb6f5e5e8fbea280bd0372bc3b4dfd532716ec64910fda23191e7890e9b63e
         '35107b9e44d0e760d77bfa6c88a37c2ff09d08526dfa2a7ff7a5e337f7b59ba80991360ed564045729819f821e65807dc842c1ffd4037c214cdfc7574426bb65'
         '4aa63685ba5943aee01ba3eec6758d0bc426cac938b74625b411ddf8d9d81b71b6b2bde77e76de435bbaaaed39eeab40897d5c0ae7d67c4d20630e2ba88a2c8e'
         '484d653d4eb29f1d6cae05312b6523c825d097eba410ce857c3efd0c67f07c07ad1338ee5e644a7ad5c9b07c501d33660e185364b5f3f73cc3819992112f40ca'
+        '64f27fa064ab9428550a3aacd453cbf61aa3fd47ad09fee746331eae7553c1f85eb96a9a6e7f93d352ce0c5f1d1792685692312867ecbe4a66ef2c8f958b4159'
+        '2960c2e5841a9b112bbc75e25b7a371be8524ad72b355719eb751b1db7dc43187b3fadf7efcba3e0f7d8e86c4683ba7d115ba9d15a0bef90d26077b5b81d7d80'
         'b980c98a92c64dafd459ac98783d2cc2bf4a4af2fef6e72dc89adac0bf304c1c6a1449a40639b4dc75d0ae4733d4d98f6a28d70d992d07053514a04862ddcb25')
-b2sums_aarch64=('de49a80222ea0f2664fe7bf207ae8e5f62ab7b3af2a643adc8c0bc3b4659bb1cc75793b9f9fcf5a4734631ef55d5f8f7569567e0e06460ceaf3624f4820a8e70')
+b2sums_aarch64=('3a903a7afd53dbd3276c514dff47a39bd0df6317c96569790edbba83bab0b7a513b5a09fbc9092b71151f8e1b150668c64448cca52929a99315347fa52fe8263')
 
 # https://www.kernel.org/pub/linux/kernel/v7.x/sha256sums.asc
 
