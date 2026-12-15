@@ -5,9 +5,9 @@
 # rewrites pkgver, _build and the checksums below.
 
 pkgname=antigravity
-pkgver=2.40.1
+pkgver=2.41.1
 pkgrel=1
-_build=4785096906113024
+_build=6030960702128128
 pkgdesc='Google Antigravity 2.0 agent-first desktop app'
 arch=('x86_64' 'aarch64')
 url='https://antigravity.google/product/antigravity-2'
@@ -47,8 +47,8 @@ _dl="https://storage.googleapis.com/antigravity-public/antigravity-hub/${pkgver}
 source_x86_64=("antigravity-${pkgver}-x86_64.deb::${_dl}/linux-x64/Antigravity.deb")
 source_aarch64=("antigravity-${pkgver}-aarch64.deb::${_dl}/linux-arm/Antigravity.deb")
 noextract=("antigravity-${pkgver}-x86_64.deb" "antigravity-${pkgver}-aarch64.deb")
-sha256sums_x86_64=('8c0135296101d5524aa3614a10d8926e658265d85282c2ed410b8fec1fd38b39')
-sha256sums_aarch64=('9d8a99a74b9c691d9495d6d952674e10a6af37c6cdda2c3c0b85efd70b98a194')
+sha256sums_x86_64=('9eae6f836681fa7377affc7271a629f844416ba2bbc52d73cc46a0976c9c9b0e')
+sha256sums_aarch64=('c740358427621d933e57f2d86d05e85d82f4f1725128e89a2e85c5e51c2e7394')
 
 package() {
   bsdtar -xOf "${srcdir}/antigravity-${pkgver}-${CARCH}.deb" data.tar.xz |
