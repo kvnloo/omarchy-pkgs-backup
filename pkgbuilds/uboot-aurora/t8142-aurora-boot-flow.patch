@@ -1,5 +1,4 @@
 From: Scott Jones <scottajones@gmail.com>
-Date: Sat, 21 Nov 2026 20:16:02 -0500
 Subject: [PATCH] arm: apple: use the Aurora boot flow on T8142
 
 T8142 (M5) gets the generic Apple defaults: "bootflow scan -b" over NVMe
@@ -8,23 +7,19 @@ Pro, M4, M4 Pro, M4 Max and M5 Max already use: the removable-media EFI
 path on the internal ESP first, then the loader's fallback image, then
 bootflow on NVMe only.
 
-The flow doesn't start the MTP keyboard on T8142. The J813 can't restart
-its MTP firmware once U-Boot stops it, and a warm handoff isn't
-qualified on the J704 or J815. Keeping the MTP driver itself off on
-every T8142 is #51's change.
+The flow doesn't start the MTP keyboard on T8142. Upstream
+apple_mtp_kbd_probe() returns -ENODEV on T8142 so the running MTP is left
+to the OS untouched; also clear start_keyboard in board_late_init() so
+mtpkbd start is skipped before apple_efi_late_init().
 
 The gate is the SoC compatible, like every other SoC in this list.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- arch/arm/mach-apple/board.c | 10 +++++++---
- 1 file changed, 7 insertions(+), 3 deletions(-)
+ arch/arm/mach-apple/board.c | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
 
-diff --git a/arch/arm/mach-apple/board.c b/arch/arm/mach-apple/board.c
-index d161e8822c..f0455145b6 100644
 --- a/arch/arm/mach-apple/board.c
 +++ b/arch/arm/mach-apple/board.c
-@@ -1501,8 +1501,8 @@ char *env_fat_get_dev_part(void)
+@@ -1578,8 +1578,8 @@
  #define lmb_alloc(size, addr) lmb_alloc_mem(LMB_MEM_ALLOC_ANY, SZ_2M, addr, size, LMB_NONE)
  
  /*
@@ -35,23 +30,21 @@ index d161e8822c..f0455145b6 100644
   *
   * m1n1 hands U-Boot the Linux devicetree it prepared, with the kernel
   * command line in /chosen/bootargs.  First load the removable-media EFI
-@@ -1707,6 +1707,9 @@ int board_late_init(void)
- 	    of_machine_is_compatible("apple,t6041") ||
- 	    of_machine_is_compatible("apple,t6050"))
- 		start_keyboard = false;
+@@ -1839,6 +1839,9 @@
+ 		start_keyboard = IS_ENABLED(CONFIG_APPLE_MTP_KEYB) &&
+ 				 apple_mtp_keyboard_enabled();
+ 	}
 +	/* T8142 MTP firmware can't be restarted after U-Boot stops it (J813). */
 +	if (of_machine_is_compatible("apple,t8142"))
 +		start_keyboard = false;
  	/* A helper the OS adopts running is started for U-Boot's keyboard too. */
  	if (apple_rtkit_helper_any_keeps_running() ||
  	    of_machine_is_compatible("apple,j613") ||
-@@ -1714,7 +1717,8 @@ int board_late_init(void)
- 	    of_machine_is_compatible("apple,t8132") ||
+@@ -1847,6 +1850,7 @@
  	    of_machine_is_compatible("apple,t6040") ||
  	    of_machine_is_compatible("apple,t6041") ||
--	    of_machine_is_compatible("apple,t6050"))
-+	    of_machine_is_compatible("apple,t6050") ||
-+	    of_machine_is_compatible("apple,t8142"))
+ 	    of_machine_is_compatible("apple,t6050") ||
++	    of_machine_is_compatible("apple,t8142") ||
+ 	    of_machine_is_compatible("apple,t8152"))
  		apple_efi_late_init(start_keyboard);
  	else
- 		apple_typec_late_init();
