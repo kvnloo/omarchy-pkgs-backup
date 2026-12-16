@@ -105,6 +105,7 @@ def build_test_list():
         ("owe-package-restart", ["python", "tests/owe-package-restart.py"], {}),
         ("nvidia-open-lockstep", ["./tests/nvidia-open-lockstep.sh"], {}),
         ("nvidia-580xx-lockstep", ["./tests/nvidia-580xx-lockstep.sh"], {}),
+        ("aurora-flatpak-gl-lockstep", ["./tests/aurora-flatpak-gl-lockstep.sh"], {}),
         ("bump-nvidia", ["./tests/bump-nvidia.sh"], {}),
         ("ipu7-headers", ["bash", "tests/ipu7-headers.sh"], {}),
         ("artifact-helpers", ["./tests/artifact-helpers.sh"], {}),

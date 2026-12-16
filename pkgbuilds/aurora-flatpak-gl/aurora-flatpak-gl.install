@@ -1,0 +1,27 @@
+post_install() {
+  /usr/lib/aurora-flatpak-gl/aurora-flatpak-gl enable || \
+    echo 'Aurora Flatpak GL setup failed; run /usr/lib/aurora-flatpak-gl/aurora-flatpak-gl enable to retry.' >&2
+}
+
+post_upgrade() {
+  post_install
+}
+
+pre_remove() {
+  # Stop active user units before pacman removes the unit file and Arch's
+  # 30-systemd-daemon-reload-user.hook reloads user managers (dropping ExecStop).
+  if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] && \
+     ! systemd-detect-virt -q --chroot 2>/dev/null; then
+    for unit in $(systemctl --system list-units --type=service --state=active \
+        --no-legend --plain 'user@*.service' 2>/dev/null | awk '{print $1}'); do
+      uid=${unit#user@}
+      uid=${uid%.service}
+      case $uid in
+        ''|*[!0-9]*) continue ;;
+      esac
+      systemctl --user -M "${uid}@.host" stop aurora-flatpak-gl-user.service 2>/dev/null || true
+    done
+  fi
+  /usr/lib/aurora-flatpak-gl/aurora-flatpak-gl disable || \
+    echo 'Aurora Flatpak GL cleanup failed; run /usr/lib/aurora-flatpak-gl/aurora-flatpak-gl disable manually if needed.' >&2
+}

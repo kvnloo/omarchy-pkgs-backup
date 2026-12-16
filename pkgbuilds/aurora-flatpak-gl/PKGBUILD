@@ -1,0 +1,78 @@
+pkgname=aurora-flatpak-gl
+epoch=1
+# Keep epoch, pkgver, and _commit in exact lockstep with
+# pkgbuilds/mesa-aurora/PKGBUILD (enforced by tests/aurora-flatpak-gl-lockstep.sh)
+# while allowing independent host-only pkgrel rebuilds.
+pkgver=27.0.0_devel.20261215.243611.3373905f2dc
+pkgrel=1
+pkgdesc='Aurora Mesa Flatpak GL extension for Freedesktop 26.08 (aarch64)'
+arch=('aarch64')
+groups=('omarchy-platform-apple-silicon')
+url='https://github.com/omacom/mesa'
+license=('MIT' 'BSD-3-Clause' 'SGI-B-2.0' 'GPL-3.0-or-later' 'Apache-2.0 WITH LLVM-exception')
+depends=('flatpak' 'python' 'mesa-aurora' 'vulkan-aurora')
+makedepends=('flatpak-builder' 'dbus')
+options=('!strip' '!debug')
+install=aurora-flatpak-gl.install
+backup=('etc/profile.d/aurora-flatpak-gl.sh')
+_commit=3373905f2dcbc2378a8e9ac0353d646be876d999
+_sha256=95b817ce8318d780be96f80217f6c70ccdd566bbe65a0063c1a59b9152adf925
+source=(aurora-flatpak-gl
+        60-aurora-flatpak-gl.conf
+        aurora-flatpak-gl.sh
+        build-extension.sh
+        org.freedesktop.Platform.GL.aurora.yml.in
+        validate-repo.sh
+        validate-repository.py
+        LICENSE
+        user-gl.py
+        aurora-flatpak-gl-user.service)
+sha256sums=('2cd44bd0090d7befc6f60f426f75f15ff03674f71d4fe4016d9275ed6e2fda74'
+            '32cf9c71aef5f13664369f299a2872835302410fd1a03ddca2a13a87879357b3'
+            'e193fb70d360d81729615a18e9eb08dd715839f78767d82fde218727b1ca49f2'
+            '27766394ef5f018063288dc25ca51fb3efc5f30f7b89bac7f8775792ae4c3b7d'
+            'b9053fd2ea1540520b789d141fab5e19bfb371ac1bf52efddbfa08e3e52e99f7'
+            'cef349f4463bc6aae2d8c07d9711c0999ebb61dc850dac96292ba58c3fd41546'
+            'f652f61c1c826619a818124f39e50805f3c0bfc01091dfad830c5ebd84fff487'
+            '4dacd52d2a49c7d6d27af38d8190a505c10e23ce6ac98917a69d340676a8c893'
+            '0bb7a6eb6cc21ba18a88e4d121660717ed07b5586a559544d5c6b02d9b6c389c'
+            '9e4c24f1a3481f0110e5c0bb49d4cb948ce737ce17155b7e4f4b59edacc3f6a5')
+
+build() {
+  export AURORA_MESA_COMMIT=$_commit AURORA_MESA_SHA256=$_sha256
+  # Build in makepkg's isolated home. Never use a host Flatpak installation.
+  unset FLATPAK_USER_DIR
+  export XDG_DATA_HOME="$srcdir/flatpak-data" XDG_CACHE_HOME="$srcdir/flatpak-cache"
+  export XDG_RUNTIME_DIR="$srcdir/flatpak-runtime"
+  install -d -m700 "$XDG_RUNTIME_DIR"
+  dbus-run-session -- bash -euo pipefail -c '
+    flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+    for branch in 26.08; do
+      flatpak install --user --noninteractive --no-related -y flathub \
+        "org.freedesktop.Platform/aarch64/$branch" \
+        "org.freedesktop.Sdk/aarch64/$branch" \
+        "org.freedesktop.Sdk.Extension.llvm22/aarch64/$branch"
+      bash ./build-extension.sh "$branch" "$PWD/repo" "$PWD/work-$branch"
+    done
+  '
+}
+
+check() {
+  bash validate-repo.sh "$srcdir/repo" "$_commit"
+}
+
+package() {
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  # Refuse a stale cache even when makepkg is run with --nocheck.
+  bash validate-repo.sh "$srcdir/repo" "$_commit"
+  install -Dm755 aurora-flatpak-gl "$pkgdir/usr/lib/aurora-flatpak-gl/aurora-flatpak-gl"
+  install -Dm644 user-gl.py "$pkgdir/usr/lib/aurora-flatpak-gl/user-gl.py"
+  local units="$pkgdir/usr/lib/systemd/user"
+  install -Dm644 aurora-flatpak-gl-user.service "$units/aurora-flatpak-gl-user.service"
+  install -d "$units/default.target.wants"
+  ln -s ../aurora-flatpak-gl-user.service "$units/default.target.wants/"
+  install -Dm644 60-aurora-flatpak-gl.conf "$pkgdir/usr/lib/environment.d/60-aurora-flatpak-gl.conf"
+  install -Dm644 aurora-flatpak-gl.sh "$pkgdir/etc/profile.d/aurora-flatpak-gl.sh"
+  install -d "$pkgdir/usr/share/aurora-flatpak-gl"
+  cp -a "$srcdir/repo" "$pkgdir/usr/share/aurora-flatpak-gl/repo"
+}
