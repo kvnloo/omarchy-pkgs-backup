@@ -9,6 +9,8 @@ url="https://github.com/omacom/omarchy-pkgs"
 license=('MIT')
 depends=(
   'python'
+  'linux-omarchy>=7.3.8-15'
+  'linux-omarchy-dtbs>=7.3-172'
 )
 checkdepends=('python')
 options=('!debug' '!strip')
@@ -30,5 +32,7 @@ check() {
 package() {
   install -Dm755 omarchy-googlebook-fw-update "$pkgdir/usr/bin/omarchy-googlebook-fw-update"
   install -Dm644 omarchy-googlebook-fw-confirm.service "$pkgdir/usr/lib/systemd/system/omarchy-googlebook-fw-confirm.service"
+  install -dm755 "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../omarchy-googlebook-fw-confirm.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/omarchy-googlebook-fw-confirm.service"
   install -Dm644 README.package.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 }
