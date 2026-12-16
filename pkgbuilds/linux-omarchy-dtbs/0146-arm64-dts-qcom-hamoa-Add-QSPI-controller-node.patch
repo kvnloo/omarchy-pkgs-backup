@@ -10,8 +10,8 @@
 +			compatible = "qcom,x1e80100-qspi", "qcom,qspi-v1";
 +			reg = <0 0x088dc000 0 0x1000>;
 +			interrupts = <GIC_SPI 297 IRQ_TYPE_LEVEL_HIGH>;
-+			clocks = <&gcc GCC_QSPI_CNOC_PERIPH_AHB_CLK>,
-+				 <&gcc GCC_QSPI_CORE_CLK>;
++			clocks = <&gcc 383>, /* GCC_QSPI_CNOC_PERIPH_AHB_CLK */
++				 <&gcc 384>; /* GCC_QSPI_CORE_CLK */
 +			clock-names = "iface", "core";
 +			interconnects = <&gem_noc MASTER_APPSS_PROC QCOM_ICC_TAG_ACTIVE_ONLY
 +					 &config_noc SLAVE_QSPI_0 QCOM_ICC_TAG_ACTIVE_ONLY>,

@@ -521,7 +521,7 @@
 +/* Lab guard against known incompatible DTs. NOT proof of bus ownership. */
 +#ifndef MICA_LAYOUT_H
 +#define MICA_LAYOUT_H
-+#define MICA_HOST "omarchy,mica-qspi-lab"
++#define MICA_HOST "omarchy,mica-qspi-fw"
 +#define MICA_PATH "/soc@0/spi@88dc000"
 +
 +static bool mica_property(const struct device_node *n, const char *name,
@@ -542,7 +542,7 @@
 +{
 +	struct device_node *root = of_find_node_by_path("/");
 +	struct device_node *host = of_find_node_by_path(MICA_PATH);
-+	struct device_node *chip = of_find_node_by_path(MICA_PATH "/diagnostic@0");
++	struct device_node *chip = of_find_node_by_path(MICA_PATH "/firmware-flash@0");
 +	struct device_node *sd = of_find_node_by_path("/soc@0/mmc@8844000");
 +	struct device_node *sp = of_find_node_by_path("/soc@0/spss-glink@1885008");
 +	const __be32 reg[] = { 0, cpu_to_be32(0x88dc000), 0, cpu_to_be32(4096) };
@@ -562,7 +562,7 @@
 +		!of_property_present(host, "interrupts-extended") &&
 +		!of_property_present(host, "iommus") && !of_property_present(host, "dmas") &&
 +		!of_property_present(host, "cs-gpios") && of_get_child_count(host) == 1 &&
-+		mica_exact(chip, "compatible", "omarchy,mica-nor-inspect") &&
++		mica_exact(chip, "compatible", "omarchy,mica-nor-fw") &&
 +		mica_exact(chip, "reg", cs) && mica_exact(chip, "spi-max-frequency", hz) &&
 +		!of_property_present(chip, "status") && !of_get_child_count(chip);
 +	of_node_put(sp);
