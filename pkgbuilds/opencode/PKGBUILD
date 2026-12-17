@@ -6,7 +6,7 @@
 
 pkgbase=opencode
 pkgname=('opencode' 'opencode-desktop')
-pkgver=2.5.1
+pkgver=2.6.0
 pkgrel=1
 pkgdesc="The open source AI coding agent"
 arch=('x86_64' 'aarch64')
@@ -23,8 +23,8 @@ source_aarch64=("opencode-${pkgver}-aarch64.tar.gz::https://github.com/anomalyco
                 "opencode-desktop-${pkgver}-aarch64.deb::https://github.com/anomalyco/opencode/releases/download/v${pkgver}/opencode-desktop-linux-arm64.deb")
 noextract=("opencode-${pkgver}-${CARCH}.tar.gz" "opencode-desktop-${pkgver}-${CARCH}.deb")
 sha256sums=('625f0f619133f89bbbb2abe37369613dfa1885eba1e50d02170deb62bb42cb6b')
-sha256sums_x86_64=('44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def' '9c0b7bb8da25c628a7dec41779d242b0fc330a6577238e29d382eb636324d3f2')
-sha256sums_aarch64=('6afc1b953127381518082622e338aec53d4f11f4840d99c3123e3b8845f23372' '280b17cafa959e11310a614dcf6c2eefd0e82c174fd0bebd212d22ec3d03076c')
+sha256sums_x86_64=('140fc95561a32f527cd2508b5e4929df080c218d49865e8b87e11676e0d54541' '853cd9b8e63ce29ebaaa344653b877a7edd828d7cd71672446659dc3b1b9f762')
+sha256sums_aarch64=('0a0429ab94b2a9ad398f1ebfbf55fc764a0d6ac885cb2ea113833cb823ed0b3d' '77c6ba32aefe5b2086318638dd1dae8ec15ad69fe09c26603fe886a043889727')
 
 package_opencode() {
   # opencode downloads its own ripgrep when none is on PATH.
