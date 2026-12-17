@@ -3,7 +3,7 @@
 
 pkgbase=linux-omarchy-muqss
 pkgver=7.3.6
-pkgrel=18
+pkgrel=19
 epoch=1
 # NVIDIA's open kernel modules ship prebuilt as $pkgbase-nvidia-open, built in
 # this recipe so every kernel lands with modules for it and nobody compiles
@@ -177,6 +177,7 @@ source=(
   0860-module-add-module-kallsyms-on-each-addr.patch{,.sig}
   0861-ftrace-drop-weak-function-locations-of-modules.patch{,.sig}
   0863-ftrace-free-empty-module-page-group.patch{,.sig}
+  0865-nvme-use-dma_max_mapping_size-for-max_hw_sectors.patch
   8204-mm-opportunistic-compaction.patch{,.sig}
   8205-mm-hint-uses-allocation-order.patch{,.sig}
   8206-mm-carry-order-and-hint-in-one-word.patch{,.sig}
@@ -440,6 +441,7 @@ b2sums=('78da05b71d4fb975d759e7e9f74917531fc06b0740cdf9eab69b1d7b838d6a0cc19a087
         'SKIP'
         '5e490fe062cfa8bacc4f877ba996509761b5e584bafdfc60bc57c7d5b36d2fcb80c64b326179dce4944590b749837cd50119f246e19dc23ee837dd84c885dee5'
         'SKIP'
+        'c35d3ee88d97f2a2427fddff4e33ec58d7b92e5e49500df5f7afbcdac7f769f70c76a361f939c78c6ada17123faeb70a4ec06850c954a2fd785a10fbaf849942'
         '024b57f28def63cc250d0ab0dc0be5280c790927a6e1709f57bc9d7ef630c5ccfbb05bac8af9c85a067f6a90528bb2f4dfe6e55dea26e05e4626e22efad2e464'
         'SKIP'
         'd009dd146dd4d9179725c9b8112e441e5d391f302366c45a61563992d32d7c39b25f94c20fdf8be38730ac2aad153fadc7d6dd4c57fb00e83ebadf1a2d4377b7'
@@ -715,6 +717,7 @@ sha256sums=('8183d475a76a0faffa92d6cd500af421f589dfd0300a0f1060bb875e11d45723'
             'SKIP'
             '9f63287347614c41db300a8863d98481d0d450489990d6e57ec5efdb3c3c2dda'
             'SKIP'
+            '1dda446ebfd6f00d688f9c302c0a4c3bb444588d11f17cbcc7ba486f91e5c2cc'
             '223f52f8f1a65e92e41dc9e6d05e02b468e9c8b04a58600bd2bcdec8baeed660'
             'SKIP'
             '471fd6dbe4afc41c54b3d233b9afafba84d66887ac58ee01a291fa91262551b3'
