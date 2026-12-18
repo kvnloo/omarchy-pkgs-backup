@@ -97,7 +97,10 @@ All three lanes open their PRs through `package-prs.yml` and auto-merge them as
 soon as the build checks pass (unless marked `"review": true`). Packages that
 pin the same branch, or declare the same `"lockstep"` group name (such as
 `"lockstep": "nvidia"`), share a PR so a package whose build fails holds back
-only itself and its lockstep companions. The hourly lane works with every
+only itself and its lockstep companions. The world simulation then holds a
+lockstep group to one upstream version; a group whose every member sets
+`"lockstep_versions": "independent"`, such as `1password-beta` and
+`1password-cli-beta`, shares PRs without that check. The hourly lane works with every
 provider, not only branch watches, so it also carries release feeds worth
 checking frequently: the browsers, large vendors' apps, Omacom's own projects,
 and vendor binaries that hold fresh releases with `min_release_age`.
