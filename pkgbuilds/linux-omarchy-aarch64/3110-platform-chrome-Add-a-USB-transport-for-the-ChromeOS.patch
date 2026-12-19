@@ -69,7 +69,7 @@ new file mode 100644
 index 000000000..61ef427b8
 --- /dev/null
 +++ b/drivers/platform/chrome/cros_ec_usb.c
-@@ -0,0 +1,411 @@
+@@ -0,0 +1,432 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * USB transport for the ChromeOS EC
@@ -93,6 +93,7 @@ index 000000000..61ef427b8
 +#include <linux/platform_data/cros_ec_commands.h>
 +#include <linux/platform_data/cros_ec_proto.h>
 +#include <linux/slab.h>
++#include <linux/spinlock.h>
 +#include <linux/usb.h>
 +#include <linux/workqueue.h>
 +
@@ -123,6 +124,7 @@ index 000000000..61ef427b8
 + * @int_sync_buf: buffer for reading notifications during a command
 + * @xfer_buf: DMA-safe buffer for requests and responses
 + * @event_work: work to fetch pending events
++ * @event_lock: serializes @probe_done and @has_pending_event handoff
 + * @probe_done: events are only processed once the EC is registered
 + * @has_pending_event: an event was signalled before probing finished
 + */
@@ -138,6 +140,7 @@ index 000000000..61ef427b8
 +	u8 *int_sync_buf;
 +	u8 *xfer_buf;
 +	struct work_struct event_work;
++	spinlock_t event_lock;
 +	bool probe_done;
 +	bool has_pending_event;
 +};
@@ -154,11 +157,18 @@ index 000000000..61ef427b8
 +
 +static void cros_ec_usb_signal_event(struct cros_ec_usb *ec_usb)
 +{
++	unsigned long flags;
++	bool schedule;
++
 +	ec_usb->ec_dev->last_event_time = cros_ec_get_time_ns();
-+	if (READ_ONCE(ec_usb->probe_done))
++	spin_lock_irqsave(&ec_usb->event_lock, flags);
++	schedule = ec_usb->probe_done;
++	if (!schedule)
++		ec_usb->has_pending_event = true;
++	spin_unlock_irqrestore(&ec_usb->event_lock, flags);
++
++	if (schedule)
 +		schedule_work(&ec_usb->event_work);
-+	else
-+		WRITE_ONCE(ec_usb->has_pending_event, true);
 +}
 +
 +static int cros_ec_usb_transfer(struct cros_ec_device *ec_dev,
@@ -383,6 +393,7 @@ index 000000000..61ef427b8
 +	ec_usb->bulk_in = usb_rcvbulkpipe(udev, usb_endpoint_num(ep_in));
 +	ec_usb->int_pipe = usb_rcvintpipe(udev, usb_endpoint_num(ep_int));
 +	INIT_WORK(&ec_usb->event_work, cros_ec_usb_event_work);
++	spin_lock_init(&ec_usb->event_lock);
 +
 +	ec_usb->int_urb = usb_alloc_urb(0, GFP_KERNEL);
 +	if (!ec_usb->int_urb)
@@ -405,9 +416,19 @@ index 000000000..61ef427b8
 +	if (ret)
 +		goto err_kill_urb;
 +
-+	WRITE_ONCE(ec_usb->probe_done, true);
-+	if (READ_ONCE(ec_usb->has_pending_event))
-+		schedule_work(&ec_usb->event_work);
++	{
++		unsigned long flags;
++		bool pending;
++
++		spin_lock_irqsave(&ec_usb->event_lock, flags);
++		ec_usb->probe_done = true;
++		pending = ec_usb->has_pending_event;
++		ec_usb->has_pending_event = false;
++		spin_unlock_irqrestore(&ec_usb->event_lock, flags);
++
++		if (pending)
++			schedule_work(&ec_usb->event_work);
++	}
 +
 +	return 0;
 +
