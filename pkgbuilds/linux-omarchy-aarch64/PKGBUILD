@@ -9,7 +9,7 @@
 pkgbase=linux-omarchy-aarch64
 _kernel=linux-omarchy
 pkgver=7.3.8
-pkgrel=27
+pkgrel=28
 pkgdesc='Omarchy Linux for aarch64 (BORE CPU scheduler, ADIOS I/O scheduler)'
 url='https://omarchy.org'
 arch=(
@@ -827,6 +827,7 @@ source=(
   3117-platform-arm64-add-Lenovo-Yoga-Slim-7x-Gen-11-EC-driver.patch
   3118-platform-arm64-lenovo-yoga-slim7x-gen11-ec-add-the-mic-mute-LED.patch
   3119-platform-arm64-lenovo-yoga-slim7x-gen11-ec-Mask-the-EC-interrupt-across-suspend.patch
+  3120-platform-arm64-lenovo-yoga-slim7x-gen11-ec-Tell-the-EC-about-standby.patch
 )
 source_aarch64=(config.aarch64 omarchy-modules.pem)
 validpgpkeys=(
@@ -1663,7 +1664,8 @@ sha256sums=('92e118f37ec9971bb20f91144cc5907fac4af7899f60109681ce2462e0e22eec'
             'e0e975f539845dff334f7a051824fe235c28e1a2745727bf5280b1d0c9c32bbb'
             '3293ccac4b195eafb72f26639dd65a6b432a46bd3871bcc292717cd767186846'
             '5536f91de9bd531abc190807386c43ff8344069eba457ede7b8e75461124563d'
-            '3fd9383f9e507358305f7bc881401d76a43913ba9455c171749f4b25e6c942f3')
+            '3fd9383f9e507358305f7bc881401d76a43913ba9455c171749f4b25e6c942f3'
+            'f2da53886c4d1e20b1fefe4554b0c550f90b2bf45d18e3dedc8be3a5b1e724ff')
 sha256sums_aarch64=(
   '75bf42e7711514896e00f160efe48b3eb5e96af8157d14444a80b5aed5402040'
   '1e4f134c97c4d3ac86d6535d240078db844fe611a069b69e4386e1a359b6b6e6'
@@ -2497,7 +2499,8 @@ b2sums=('5873e9fbacb6f5e5e8fbea280bd0372bc3b4dfd532716ec64910fda23191e7890e9b63e
         '33b85ae5ac52e1b946d4286a04ebf98b4c27a0ce263c7428a1b808e5f5f4597afa6641fe716bad2aa7363e237858dcb4ee9cbbcd27c669609c7aae6d705bacaa'
         'ef9c8786c0753dfa86578002f7c03d76e1dd60f72cf6e4d346ea6ad3fa4ce568f7c40dc88a2c8143d60006c930894dcf68db72ba17329b24116741b868119fec'
         '58d127bf72bb08d283c648eb20f7aaae7324d4a24ea59152f5c5704779a248e25ac93f538ed0093ea249e857550b57de9dd15d04f90e8574ca017c8463099a08'
-        'ea7dd2aa7a9776049c8a1102aaa6b57faab58f1d0209b37ae8b2f10627c09d02cd2e86742b4ca1f84f203bf0db5b4d71edb7a5d230f1fc7d566de2497e36ca6d')
+        'ea7dd2aa7a9776049c8a1102aaa6b57faab58f1d0209b37ae8b2f10627c09d02cd2e86742b4ca1f84f203bf0db5b4d71edb7a5d230f1fc7d566de2497e36ca6d'
+        '526a7ff17c68fd19efef00dbc8e9311ef63a5206bb4bf54318850c434c1a7714e0fc27caa64ba11a9aff3f98b49bd22cde9e1f7f9b2f9a3e7f65a0f08574aec9')
 b2sums_aarch64=(
   '861c4acfa6ca80cab993ad343b821e99afcf3ed4f47be5548eb6ee921c43df06fc4586ce5f1f00bf097ef51a46d5032989b66272c34078924e6e7e5f11757c95'
   'd656ccfd11470d87dc1a828a6159953d078ec950583cf8b932a0dce521f3834f0a55d2efbfc04b127ddf8dc02474fc95501b5ca314b2ed404a994ba96d317041'

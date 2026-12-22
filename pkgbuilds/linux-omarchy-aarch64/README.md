@@ -962,7 +962,7 @@ collapse, and WCD9378, speakers, internal microphones, Wi-Fi, and Bluetooth all
 resume cleanly without unbinding the codec. Drop once upstream adds system sleep
 PM to these three drivers.
 
-### Lenovo Yoga Slim 7x Gen 11 embedded controller (`3116`–`3119`)
+### Lenovo Yoga Slim 7x Gen 11 embedded controller (`3116`–`3120`)
 
 The Yoga Slim 7x Gen 11 and the Yoga Slim 7 14Q8Y11 (`83QR`) have a Compal
 embedded controller at `0x70` on `i2c9`, with its events on TLMM GPIO 66. It is
@@ -978,6 +978,10 @@ not the Qualcomm reference EC at `0x76`, so `qcom-hamoa-ec` does not drive it.
   during sleep is read before the I2C bus is back, fails with `geni_i2c
   a84000.i2c: error turning SE resources:-13` and waits for the EC's next
   signal. Not sent upstream yet.
+- `3120`: tell the EC about standby, as the `PEP0` `_DSM` in the `83QR`'s DSDT
+  does (EC RAM `0x09` bit 2, `0xa6` bits 6 and 7), so that the Fn lock light goes
+  off and the power light flashes. Only on the `83QR`. Not sent upstream yet. If
+  a sleeping laptop resets, drop this one first.
 
 Built as `EC_LENOVO_YOGA_SLIM7X_GEN11=m`. The nodes are in `linux-omarchy-dtbs`.
 Tested on an `83QR` with `7.3.8-26-omarchy` and the driver built out of tree: the
