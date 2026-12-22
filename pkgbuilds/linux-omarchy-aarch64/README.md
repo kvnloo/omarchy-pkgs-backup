@@ -961,3 +961,25 @@ rebuilt from the patched `7.3.8` sources): all LPASS clocks drop to `0` during
 collapse, and WCD9378, speakers, internal microphones, Wi-Fi, and Bluetooth all
 resume cleanly without unbinding the codec. Drop once upstream adds system sleep
 PM to these three drivers.
+
+### Snapdragon X sound streams over system sleep (`3121`–`3123`)
+
+`x1e80100.c` has no PM ops, and `qcom_snd_parse_of()` marks its links
+`ignore_suspend`, so nothing suspends a running stream. With music playing, a
+Yoga Slim 7 14Q8Y11 (`83QR`) spent 0 s of a 137 s sleep in CXSD, AOSD and DDR
+collapse. `3113` then reset the SoundWire bus on resume while the WSA8845
+amplifiers were enabled; they latched a fault and stayed silent until a reboot.
+
+- `3121`: `q6apm-dai` stops the stream on suspend and no longer claims
+  `SNDRV_PCM_INFO_RESUME`, so applications prepare it again.
+- `3122`: a `q6apm` helper that stops all running DSP graphs.
+- `3123`: `x1e80100` suspends its front ends, then takes every open stream down
+  in the order of a normal close: mute, DAPM, SoundWire ports, DSP graphs. The
+  back ends keep `ignore_suspend`, because the core would unmute the amplifiers
+  on resume before their SoundWire stream runs.
+
+This changes every laptop that uses `x1e80100.c`. Tested only on the `83QR`, with
+the three modules built out of tree for `7.3.8-26-omarchy`: seven sleeps, with
+music playing, just paused or during a recording, reached 153 s of collapse in
+171 s, and sound came back each time.
+Not sent upstream yet.
