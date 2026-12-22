@@ -9,11 +9,12 @@ Signed-off-by: Maximilian Stoll <luzmaximilian@gmail.com>
 
 [omarchy: retarget the Kconfig and Makefile hunks onto v7.3.6, which
 has no drivers/hid/ipts. Both now follow drivers/hid/intel-thc-hid.
-Four fixes on top of linux-surface 7.3 0006-ithc:
+Five fixes on top of linux-surface 7.3 0006-ithc:
 - disconnect the HID device in ithc_stop(), before DMA buffers are freed
 - reject an RX PRD whose length exceeds its mapped segment
 - return the byte count from output and feature SET, and add output_report
-- reject debug register offsets outside the register block]
+- reject debug register offsets outside the register block
+- serialize get-feature so one response cannot fill another caller's buffer]
 Patchset: ithc
 ---
  drivers/hid/Kconfig              |    2 +
@@ -24,8 +25,8 @@ Patchset: ithc
  drivers/hid/ithc/ithc-debug.h    |    7 +
  drivers/hid/ithc/ithc-dma.c      |  323 +
  drivers/hid/ithc/ithc-dma.h      |   47 +
- drivers/hid/ithc/ithc-hid.c      |  242 +
- drivers/hid/ithc/ithc-hid.h      |   34 +
+ drivers/hid/ithc/ithc-hid.c      |  248 +
+ drivers/hid/ithc/ithc-hid.h      |   35 +
  drivers/hid/ithc/ithc-legacy.c   |  254 +
  drivers/hid/ithc/ithc-legacy.h   |    8 +
  drivers/hid/ithc/ithc-main.c     |  443 +
@@ -34,7 +35,7 @@ Patchset: ithc
  drivers/hid/ithc/ithc-regs.c     |  154 +
  drivers/hid/ithc/ithc-regs.h     |  211 +
  drivers/hid/ithc/ithc.h          |   88 +
- 18 files changed, 2633 insertions(+)
+ 18 files changed, 2640 insertions(+)
 
  create mode 100644 drivers/hid/ithc/Kbuild
  create mode 100644 drivers/hid/ithc/Kconfig
@@ -665,7 +666,7 @@ new file mode 100644
 index 000000000..3546b0efe
 --- /dev/null
 +++ b/drivers/hid/ithc/ithc-hid.c
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,247 @@
 +// SPDX-License-Identifier: GPL-2.0 OR BSD-2-Clause
 +
 +#include "ithc.h"
@@ -741,7 +742,10 @@ index 000000000..3546b0efe
 +		d.data = &reportnum;
 +		d.size = 1;
 +
-+		// Prepare for response.
++		// One get-feature is in flight. get_feature_mutex only covers the
++		// buffer, so the receive path can fill it. This lock covers the whole
++		// request, so a second caller cannot replace the buffer first.
++		mutex_lock(&ithc->hid.get_feature_request_mutex);
 +		mutex_lock(&ithc->hid.get_feature_mutex);
 +		ithc->hid.get_feature_buf = buf;
 +		ithc->hid.get_feature_size = len;
@@ -767,6 +771,7 @@ index 000000000..3546b0efe
 +		if (!r)
 +			r = ithc->hid.get_feature_size;
 +		mutex_unlock(&ithc->hid.get_feature_mutex);
++		mutex_unlock(&ithc->hid.get_feature_request_mutex);
 +		return r;
 +	}
 +
@@ -904,6 +909,7 @@ index 000000000..3546b0efe
 +	init_waitqueue_head(&ithc->hid.wait_parse);
 +	init_waitqueue_head(&ithc->hid.wait_get_feature);
 +	mutex_init(&ithc->hid.get_feature_mutex);
++	mutex_init(&ithc->hid.get_feature_request_mutex);
 +
 +	return 0;
 +}
@@ -913,7 +919,7 @@ new file mode 100644
 index 000000000..49b5eee61
 --- /dev/null
 +++ b/drivers/hid/ithc/ithc-hid.h
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,35 @@
 +/* SPDX-License-Identifier: GPL-2.0 OR BSD-2-Clause */
 +
 +enum ithc_data_type {
@@ -940,6 +946,7 @@ index 000000000..49b5eee61
 +	wait_queue_head_t wait_parse;
 +	wait_queue_head_t wait_get_feature;
 +	struct mutex get_feature_mutex;
++	struct mutex get_feature_request_mutex;
 +	void *get_feature_buf;
 +	size_t get_feature_size;
 +};
