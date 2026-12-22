@@ -1,0 +1,19 @@
+post_install() {
+  cat <<'EOF'
+==> omarchy-ambient installed. As your regular user, enable it with:
+      omarchy-ambient install
+    Optional Hyprland shortcuts (Super+Ctrl+Space/W, Super+Ctrl+T):
+      /usr/share/omarchy-ambient/hypr/ambient-background-selector.lua
+    Switching from the curl install.sh? Run `install.sh --uninstall` first.
+    Remove menu rows/plugin and restore OWE anytime with:
+      omarchy-ambient remove
+EOF
+}
+
+post_upgrade() {
+  cat <<'EOF'
+==> omarchy-ambient upgraded. Restart the Omarchy shell to load the new selector:
+      omarchy restart shell
+    If you switched from install.sh, run `install.sh --uninstall` so the system package is used.
+EOF
+}

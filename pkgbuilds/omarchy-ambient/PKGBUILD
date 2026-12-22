@@ -1,0 +1,62 @@
+# Maintainer: Andrés Villagrán <andres@villagranquiroz.cl>
+
+pkgname=omarchy-ambient
+pkgver=0.9.5
+pkgrel=1
+pkgdesc='Live backgrounds and screensavers for Omarchy: programs drawing behind the windows or over everything'
+arch=('x86_64' 'aarch64')
+url='https://github.com/avillagran/omarchy-ambient'
+license=('MIT' 'HPND-sell-variant')
+depends=('glibc' 'gcc-libs' 'bash' 'jq' 'socat' 'inotify-tools' 'hyprland' 'wayland' 'libnotify' 'util-linux'
+         'librsvg' 'cairo' 'pango' 'gdk-pixbuf2' 'glib2' 'libxml2' 'libglvnd' 'libxkbcommon'
+         'qt6-base' 'qt6-declarative' 'mpv' 'ffmpeg' 'libepoxy' 'libva' 'webkit2gtk-4.1' 'gtk3' 'gstreamer'
+         'omarchy-ttfx-layer>=0.5.3')
+makedepends=('wayland-protocols' 'pkgconf' 'qt6-shadertools' 'pipewire')
+checkdepends=('python')
+optdepends=(
+  'intel-media-driver: VAAPI for Broadwell and newer Intel GPUs (omarchy-ambient-vdirect)'
+  'libva-intel-driver: VAAPI for Ivy Bridge and Haswell Intel GPUs (omarchy-ambient-vdirect)'
+  'fs-uae: the Amiga Demos source'
+  'curl: downloading the Amiga demos'
+  'libarchive: unpacking the Amiga demos'
+  'libpulse: scenes that react to what is playing'
+  'kitty: the Terminal Effects source'
+  'ghostty: the Terminal Effects source'
+  'pipewire: optional RT Web Audio synth for Game Vibes (omarchy-ambient-jsgl)'
+  'gst-plugin-pipewire: PipeWire audio output for WebKitGTK Web Audio scenes'
+  'omarchy-hyprland-ambient: pausing backgrounds that windows cover, not only fullscreen ones'
+)
+options=('!debug')
+install=omarchy-ambient.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('f1e5431cb341f27d49613bff54323b9f1bdc9d16b65341b1efa64f3cd2533945')
+
+build() {
+  make -C "$pkgname-$pkgver" VERSION="$pkgver" HAVE_WPE=no
+}
+
+check() {
+  make -C "$pkgname-$pkgver" test
+}
+
+package() {
+  make -C "$pkgname-$pkgver" VERSION="$pkgver" HAVE_WPE=no DESTDIR="$pkgdir" PREFIX=/usr install
+
+  # Fail the build rather than silently shipping a package missing a core engine.
+  local req
+  for req in \
+    "$pkgdir/usr/lib/omarchy-ambient/video/omarchy-ambient-video" \
+    "$pkgdir/usr/lib/omarchy-ambient/video/omarchy-ambient-vdirect" \
+    "$pkgdir/usr/lib/omarchy-ambient/web/omarchy-ambient-jsgl" \
+    "$pkgdir/usr/lib/omarchy-ambient/web/omarchy-ambient-web" \
+    "$pkgdir/usr/lib/omarchy-ambient/web/gst/libgstambientautoaudio.so" \
+    "$pkgdir/usr/share/omarchy-ambient/plugin/v$pkgver/native/AmbientCells/libambientcells.so"; do
+    [[ -f $req ]] || { echo "missing expected build artifact: $req" >&2; return 1; }
+  done
+
+  install -Dm644 "$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 "$pkgname-$pkgver/vendor/gtk4-layer-shell/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.gtk4-layer-shell"
+  install -Dm644 "$pkgname-$pkgver/licenses/LICENSE.wlr-layer-shell" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.wlr-layer-shell"
+  install -Dm644 "$pkgname-$pkgver/licenses/LICENSE.libwayland" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.libwayland"
+  install -Dm644 "$pkgname-$pkgver/web/lib/three/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.three"
+}
