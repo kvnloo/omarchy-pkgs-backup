@@ -961,3 +961,26 @@ rebuilt from the patched `7.3.8` sources): all LPASS clocks drop to `0` during
 collapse, and WCD9378, speakers, internal microphones, Wi-Fi, and Bluetooth all
 resume cleanly without unbinding the codec. Drop once upstream adds system sleep
 PM to these three drivers.
+
+### Lenovo Yoga Slim 7x Gen 11 embedded controller (`3116`–`3119`)
+
+The Yoga Slim 7x Gen 11 and the Yoga Slim 7 14Q8Y11 (`83QR`) have a Compal
+embedded controller at `0x70` on `i2c9`, with its events on TLMM GPIO 66. It is
+not the Qualcomm reference EC at `0x76`, so `qcom-hamoa-ec` does not drive it.
+
+- `3116`: the binding, Oleg Keri's, from linux-next (97b5b2c77672), without the
+  `MAINTAINERS` entry.
+- `3117`: the driver, Oleg Keri's, from mainline (f6f1e70a9d24): four or five
+  board thermistors and the fan speed in hwmon, the keyboard backlight, Fn lock,
+  and the mic mute and airplane mode keys. It does not control the fan.
+- `3118`: the mic mute LED, Oleg Keri's, from linux-next (16aec0b7322b).
+- `3119`: disable the EC interrupt across suspend. Without it an event raised
+  during sleep is read before the I2C bus is back, fails with `geni_i2c
+  a84000.i2c: error turning SE resources:-13` and waits for the EC's next
+  signal. Not sent upstream yet.
+
+Built as `EC_LENOVO_YOGA_SLIM7X_GEN11=m`. The nodes are in `linux-omarchy-dtbs`.
+Tested on an `83QR` with `7.3.8-26-omarchy` and the driver built out of tree: the
+keys, both lights and the temperatures work, and the fan speed goes from 0 to
+5700 rpm under load. Three of three resumes gave the error without `3119`, none
+of two with it. Drop `3116`, `3117` and `3118` when the kernel has them.
