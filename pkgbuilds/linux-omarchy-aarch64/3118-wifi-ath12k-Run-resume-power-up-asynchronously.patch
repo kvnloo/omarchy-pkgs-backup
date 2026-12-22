@@ -1,0 +1,369 @@
+From: Syurf <googlebook@mail.syurf.com>
+Date: Tue, 22 Dec 2026 17:30:00 +0000
+Subject: [PATCH] wifi: ath12k: Run resume power-up asynchronously
+
+On Snapdragon X Elite laptops (e.g. google,mica with WCN7850), ath12k
+currently blocks system resume for ~931 ms:
+- 560 ms in dpm_resume_early (ath12k_core_resume_early -> mhi_sync_power_up)
+- 371 ms in dpm_resume (ath12k_core_resume -> wait_for_completion_timeout
+  on restart_completed)
+
+Because dpm_resume_early and dpm_resume must complete before dpm_complete
+(where msm_dpu turns the eDP panel back on), ath12k delays lid-open screen
+wake by ~730 ms even when the radio is OFF (ATH12K_HW_STATE_OFF).
+
+Move ath12k_hif_power_up() out of ath12k_core_resume_early() onto a
+dedicated work item on ab->workqueue_aux (non-freezable), return
+immediately from ath12k_core_resume_early() and ath12k_core_resume(), and
+wait for restart_completed in ath12k_mac_op_start() (and before a subsequent
+ath12k_core_suspend()).
+
+Notify child MHI devices with MHI_CB_EE_MISSION_MODE once mhi_sync_power_up()
+completes, and teach qcom_mhi_qrtr to defer IPCR channel re-preparation to
+status_cb(MHI_CB_EE_MISSION_MODE) when the parent MHI controller is still
+powering up asynchronously during dpm_resume_early.
+
+Signed-off-by: Syurf <googlebook@mail.syurf.com>
+---
+--- a/drivers/net/wireless/ath/ath12k/core.h
++++ b/drivers/net/wireless/ath/ath12k/core.h
+@@ -1051,6 +1051,7 @@
+ 	struct work_struct restart_work;
+ 	struct workqueue_struct *workqueue_aux;
+ 	struct work_struct reset_work;
++	struct work_struct resume_work;
+ 	atomic_t reset_count;
+ 	atomic_t recovery_count;
+ 	bool is_reset;
+--- a/drivers/net/wireless/ath/ath12k/core.c
++++ b/drivers/net/wireless/ath/ath12k/core.c
+@@ -124,11 +124,32 @@
+ 	return 1;
+ }
+ 
++static void ath12k_core_resume_work(struct work_struct *work)
++{
++	struct ath12k_base *ab = container_of(work, struct ath12k_base, resume_work);
++	int ret;
++
++	ret = ath12k_hif_power_up(ab);
++	if (ret) {
++		ath12k_warn(ab, "failed to power up hif during resume: %d\n", ret);
++		complete_all(&ab->restart_completed);
++	}
++}
++
+ int ath12k_core_suspend(struct ath12k_base *ab)
+ {
+ 	struct ath12k *ar;
++	long time_left;
+ 	int ret, i;
+ 
++	flush_work(&ab->resume_work);
++	if (!completion_done(&ab->restart_completed)) {
++		time_left = wait_for_completion_timeout(&ab->restart_completed,
++							ATH12K_RESET_TIMEOUT_HZ);
++		if (time_left == 0)
++			ath12k_warn(ab, "timeout waiting for prior resume before suspend\n");
++	}
++
+ 	ret = ath12k_core_continue_suspend_resume(ab);
+ 	if (ret <= 0)
+ 		return ret;
+@@ -155,13 +176,13 @@
+ 	 * However ath12k_core_resume() would still be called because
+ 	 * here we return success thus kernel put us on dpm_suspended_list.
+ 	 * Since we won't go through a power down/up cycle, there is
+-	 * no chance to call complete(&ab->restart_completed) in
+-	 * ath12k_core_restart(), making ath12k_core_resume() timeout.
++	 * no chance to call complete_all(&ab->restart_completed) in
++	 * ath12k_core_restart(), making ath12k_mac_op_start() timeout.
+ 	 * So call it here to avoid this issue. This also works in case
+ 	 * no error happens thus suspend_late/resume_early get called,
+ 	 * because it will be reinitialized in ath12k_core_resume_early().
+ 	 */
+-	complete(&ab->restart_completed);
++	complete_all(&ab->restart_completed);
+ 
+ 	return 0;
+ }
+@@ -195,30 +216,20 @@
+ 		return ret;
+ 
+ 	reinit_completion(&ab->restart_completed);
+-	ret = ath12k_hif_power_up(ab);
+-	if (ret)
+-		ath12k_warn(ab, "failed to power up hif during resume: %d\n", ret);
++	queue_work(ab->workqueue_aux, &ab->resume_work);
+ 
+-	return ret;
++	return 0;
+ }
+ EXPORT_SYMBOL(ath12k_core_resume_early);
+ 
+ int ath12k_core_resume(struct ath12k_base *ab)
+ {
+-	long time_left;
+ 	int ret;
+ 
+ 	ret = ath12k_core_continue_suspend_resume(ab);
+ 	if (ret <= 0)
+ 		return ret;
+ 
+-	time_left = wait_for_completion_timeout(&ab->restart_completed,
+-						ATH12K_RESET_TIMEOUT_HZ);
+-	if (time_left == 0) {
+-		ath12k_warn(ab, "timeout while waiting for restart complete");
+-		return -ETIMEDOUT;
+-	}
+-
+ 	return 0;
+ }
+ EXPORT_SYMBOL(ath12k_core_resume);
+@@ -1630,7 +1641,7 @@
+ 	ret = ath12k_core_reconfigure_on_crash(ab);
+ 	if (ret) {
+ 		ath12k_err(ab, "failed to reconfigure driver on crash recovery\n");
+-		return;
++		goto exit_restart;
+ 	}
+ 
+ 	if (ab->is_reset) {
+@@ -1658,7 +1669,7 @@
+ 	}
+ 
+ exit_restart:
+-	complete(&ab->restart_completed);
++	complete_all(&ab->restart_completed);
+ }
+ 
+ static void ath12k_core_reset(struct work_struct *work)
+@@ -2233,6 +2244,7 @@
+ 
+ void ath12k_core_deinit(struct ath12k_base *ab)
+ {
++	cancel_work_sync(&ab->resume_work);
+ 	ath12k_core_hw_group_destroy(ab->ag);
+ 	ath12k_core_hw_group_unassign(ab);
+ }
+@@ -2279,10 +2291,12 @@
+ 	INIT_WORK(&ab->rfkill_work, ath12k_rfkill_work);
+ 	INIT_WORK(&ab->dump_work, ath12k_coredump_upload);
+ 	INIT_WORK(&ab->update_11d_work, ath12k_update_11d);
++	INIT_WORK(&ab->resume_work, ath12k_core_resume_work);
+ 
+ 	timer_setup(&ab->rx_replenish_retry, ath12k_ce_rx_replenish_retry, 0);
+ 	init_completion(&ab->htc_suspend);
+ 	init_completion(&ab->restart_completed);
++	complete_all(&ab->restart_completed);
+ 	init_completion(&ab->wow.wakeup_completed);
+ 
+ 	ab->dev = dev;
+--- a/drivers/net/wireless/ath/ath12k/mhi.c
++++ b/drivers/net/wireless/ath/ath12k/mhi.c
+@@ -479,6 +479,15 @@
+ 	return ret;
+ }
+ 
++static int ath12k_mhi_notify_mission_mode(struct device *dev, void *data)
++{
++	struct mhi_device *mhi_dev = to_mhi_device(dev);
++
++	mhi_notify(mhi_dev, MHI_CB_EE_MISSION_MODE);
++
++	return 0;
++}
++
+ int ath12k_mhi_start(struct ath12k_pci *ab_pci)
+ {
+ 	int ret;
+@@ -493,6 +502,10 @@
+ 	if (ret)
+ 		goto out;
+ 
++	if (ab_pci->mhi_ctrl->mhi_dev)
++		device_for_each_child(&ab_pci->mhi_ctrl->mhi_dev->dev, NULL,
++				      ath12k_mhi_notify_mission_mode);
++
+ 	return 0;
+ 
+ out:
+--- a/drivers/net/wireless/ath/ath12k/mac.c
++++ b/drivers/net/wireless/ath/ath12k/mac.c
+@@ -9934,6 +9934,15 @@
+ 
+ 	lockdep_assert_wiphy(hw->wiphy);
+ 
++	for_each_ar(ah, ar, i) {
++		if (!wait_for_completion_timeout(&ar->ab->restart_completed,
++						 ATH12K_RESET_TIMEOUT_HZ)) {
++			ath12k_warn(ar->ab,
++				    "timeout while waiting for restart complete\n");
++			return -ETIMEDOUT;
++		}
++	}
++
+ 	ath12k_drain_tx(ah);
+ 
+ 	guard(mutex)(&ah->hw_mutex);
+--- a/net/qrtr/mhi.c
++++ b/net/qrtr/mhi.c
+@@ -5,7 +5,9 @@
+ 
+ #include <linux/mhi.h>
+ #include <linux/module.h>
++#include <linux/mutex.h>
+ #include <linux/skbuff.h>
++#include <linux/workqueue.h>
+ #include <net/sock.h>
+ 
+ #include "qrtr.h"
+@@ -14,6 +16,9 @@
+ 	struct qrtr_endpoint ep;
+ 	struct mhi_device *mhi_dev;
+ 	struct device *dev;
++	struct mutex lock;
++	struct work_struct resume_work;
++	bool suspended;
+ };
+ 
+ /* From MHI to QRTR */
+@@ -106,6 +111,55 @@
+ 	return 0;
+ }
+ 
++static int qcom_mhi_qrtr_reinit(struct qrtr_mhi_dev *qdev)
++{
++	struct mhi_device *mhi_dev = qdev->mhi_dev;
++	int rc;
++
++	mutex_lock(&qdev->lock);
++	if (!qdev->suspended) {
++		mutex_unlock(&qdev->lock);
++		return 0;
++	}
++
++	rc = mhi_prepare_for_transfer(mhi_dev);
++	if (rc) {
++		dev_err(qdev->dev, "failed to prepare for autoqueue transfer %d\n", rc);
++		mutex_unlock(&qdev->lock);
++		return rc;
++	}
++
++	rc = qcom_mhi_qrtr_queue_dl_buffers(mhi_dev);
++	if (rc) {
++		mutex_unlock(&qdev->lock);
++		return rc;
++	}
++
++	qrtr_endpoint_hello(&qdev->ep);
++	qdev->suspended = false;
++	mutex_unlock(&qdev->lock);
++
++	return 0;
++}
++
++static void qcom_mhi_qrtr_resume_work(struct work_struct *work)
++{
++	struct qrtr_mhi_dev *qdev = container_of(work, struct qrtr_mhi_dev, resume_work);
++
++	qcom_mhi_qrtr_reinit(qdev);
++}
++
++static void qcom_mhi_qrtr_status_cb(struct mhi_device *mhi_dev,
++				    enum mhi_callback mhi_cb)
++{
++	struct qrtr_mhi_dev *qdev = dev_get_drvdata(&mhi_dev->dev);
++
++	if (!qdev || mhi_cb != MHI_CB_EE_MISSION_MODE)
++		return;
++
++	schedule_work(&qdev->resume_work);
++}
++
+ static int qcom_mhi_qrtr_probe(struct mhi_device *mhi_dev,
+ 			       const struct mhi_device_id *id)
+ {
+@@ -119,6 +173,8 @@
+ 	qdev->mhi_dev = mhi_dev;
+ 	qdev->dev = &mhi_dev->dev;
+ 	qdev->ep.xmit = qcom_mhi_qrtr_send;
++	mutex_init(&qdev->lock);
++	INIT_WORK(&qdev->resume_work, qcom_mhi_qrtr_resume_work);
+ 
+ 	dev_set_drvdata(&mhi_dev->dev, qdev);
+ 
+@@ -151,6 +207,7 @@
+ {
+ 	struct qrtr_mhi_dev *qdev = dev_get_drvdata(&mhi_dev->dev);
+ 
++	cancel_work_sync(&qdev->resume_work);
+ 	qrtr_endpoint_unregister(&qdev->ep);
+ 	mhi_unprepare_from_transfer(mhi_dev);
+ 	dev_set_drvdata(&mhi_dev->dev, NULL);
+@@ -165,8 +222,11 @@
+ static int __maybe_unused qcom_mhi_qrtr_pm_suspend_late(struct device *dev)
+ {
+ 	struct mhi_device *mhi_dev = container_of(dev, struct mhi_device, dev);
++	struct qrtr_mhi_dev *qdev = dev_get_drvdata(dev);
+ 	enum mhi_state state;
+ 
++	cancel_work_sync(&qdev->resume_work);
++
+ 	state = mhi_get_mhi_state(mhi_dev->mhi_cntrl);
+ 	/*
+ 	 * If the device is in suspend state, then no need for the
+@@ -175,7 +235,10 @@
+ 	if (state == MHI_STATE_M3)
+ 		return 0;
+ 
++	mutex_lock(&qdev->lock);
+ 	mhi_unprepare_from_transfer(mhi_dev);
++	qdev->suspended = true;
++	mutex_unlock(&qdev->lock);
+ 
+ 	return 0;
+ }
+@@ -185,7 +248,6 @@
+ 	struct mhi_device *mhi_dev = container_of(dev, struct mhi_device, dev);
+ 	struct qrtr_mhi_dev *qdev = dev_get_drvdata(dev);
+ 	enum mhi_state state;
+-	int rc;
+ 
+ 	state = mhi_get_mhi_state(mhi_dev->mhi_cntrl);
+ 	/*
+@@ -196,19 +258,14 @@
+ 	if (state == MHI_STATE_M3)
+ 		return 0;
+ 
+-	rc = mhi_prepare_for_transfer(mhi_dev);
+-	if (rc) {
+-		dev_err(dev, "failed to prepare for autoqueue transfer %d\n", rc);
+-		return rc;
+-	}
+-
+-	rc = qcom_mhi_qrtr_queue_dl_buffers(mhi_dev);
+-	if (rc)
+-		return rc;
+-
+-	qrtr_endpoint_hello(&qdev->ep);
++	/*
++	 * If the parent MHI controller is powering up asynchronously, defer
++	 * channel preparation until MHI_CB_EE_MISSION_MODE is delivered.
++	 */
++	if (state != MHI_STATE_M0)
++		return 0;
+ 
+-	return 0;
++	return qcom_mhi_qrtr_reinit(qdev);
+ }
+ 
+ static const struct dev_pm_ops qcom_mhi_qrtr_pm_ops = {
+@@ -221,6 +278,7 @@
+ 	.remove = qcom_mhi_qrtr_remove,
+ 	.dl_xfer_cb = qcom_mhi_qrtr_dl_callback,
+ 	.ul_xfer_cb = qcom_mhi_qrtr_ul_callback,
++	.status_cb = qcom_mhi_qrtr_status_cb,
+ 	.id_table = qcom_mhi_qrtr_id_table,
+ 	.driver = {
+ 		.name = "qcom_mhi_qrtr",
