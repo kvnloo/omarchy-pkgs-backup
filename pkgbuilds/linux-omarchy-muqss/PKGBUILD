@@ -3,7 +3,7 @@
 
 pkgbase=linux-omarchy-muqss
 pkgver=7.3.10
-pkgrel=5
+pkgrel=6
 epoch=1
 pkgdesc='Omarchy Linux (MuQSS CPU scheduler)'
 url='https://omarchy.org'
