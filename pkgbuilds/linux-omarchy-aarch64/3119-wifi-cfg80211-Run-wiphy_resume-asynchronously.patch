@@ -93,8 +93,15 @@ Signed-off-by: Syurf <googlebook@mail.syurf.com>
  	rtnl_lock();
  	wiphy_lock(&rdev->wiphy);
  	if (rdev->wiphy.registered && rdev->ops->resume)
-@@ -150,8 +150,18 @@
+@@ -146,12 +146,24 @@
+ 	if (rdev->wiphy.registered && rdev->ops->resume)
+ 		ret = rdev_resume(rdev);
+ 	wiphy_unlock(&rdev->wiphy);
+-	if (ret)
++	if (ret) {
++		dev_err(&rdev->wiphy.dev, "wiphy resume failed: %d\n", ret);
  		cfg80211_shutdown_all_interfaces(&rdev->wiphy);
++	}
  
  	rtnl_unlock();
 +}

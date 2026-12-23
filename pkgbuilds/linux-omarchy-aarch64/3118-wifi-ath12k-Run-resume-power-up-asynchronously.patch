@@ -27,17 +27,18 @@ Signed-off-by: Syurf <googlebook@mail.syurf.com>
 ---
 --- a/drivers/net/wireless/ath/ath12k/core.h
 +++ b/drivers/net/wireless/ath/ath12k/core.h
-@@ -1051,6 +1051,7 @@
+@@ -1051,6 +1051,8 @@
  	struct work_struct restart_work;
  	struct workqueue_struct *workqueue_aux;
  	struct work_struct reset_work;
 +	struct work_struct resume_work;
++	int resume_status;
  	atomic_t reset_count;
  	atomic_t recovery_count;
  	bool is_reset;
 --- a/drivers/net/wireless/ath/ath12k/core.c
 +++ b/drivers/net/wireless/ath/ath12k/core.c
-@@ -124,11 +124,32 @@
+@@ -124,11 +124,33 @@
  	return 1;
  }
  
@@ -49,6 +50,7 @@ Signed-off-by: Syurf <googlebook@mail.syurf.com>
 +	ret = ath12k_hif_power_up(ab);
 +	if (ret) {
 +		ath12k_warn(ab, "failed to power up hif during resume: %d\n", ret);
++		ab->resume_status = ret;
 +		complete_all(&ab->restart_completed);
 +	}
 +}
@@ -87,9 +89,10 @@ Signed-off-by: Syurf <googlebook@mail.syurf.com>
  
  	return 0;
  }
-@@ -195,30 +216,20 @@
+@@ -195,30 +217,21 @@
  		return ret;
  
++	ab->resume_status = 0;
  	reinit_completion(&ab->restart_completed);
 -	ret = ath12k_hif_power_up(ab);
 -	if (ret)
@@ -120,16 +123,17 @@ Signed-off-by: Syurf <googlebook@mail.syurf.com>
  	return 0;
  }
  EXPORT_SYMBOL(ath12k_core_resume);
-@@ -1630,7 +1641,7 @@
+@@ -1630,7 +1643,8 @@
  	ret = ath12k_core_reconfigure_on_crash(ab);
  	if (ret) {
  		ath12k_err(ab, "failed to reconfigure driver on crash recovery\n");
 -		return;
++		ab->resume_status = ret;
 +		goto exit_restart;
  	}
  
  	if (ab->is_reset) {
-@@ -1658,7 +1669,7 @@
+@@ -1658,7 +1672,7 @@
  	}
  
  exit_restart:
@@ -190,7 +194,7 @@ Signed-off-by: Syurf <googlebook@mail.syurf.com>
  out:
 --- a/drivers/net/wireless/ath/ath12k/mac.c
 +++ b/drivers/net/wireless/ath/ath12k/mac.c
-@@ -9934,6 +9934,15 @@
+@@ -9934,6 +9934,17 @@
  
  	lockdep_assert_wiphy(hw->wiphy);
  
@@ -201,6 +205,8 @@ Signed-off-by: Syurf <googlebook@mail.syurf.com>
 +				    "timeout while waiting for restart complete\n");
 +			return -ETIMEDOUT;
 +		}
++		if (ar->ab->resume_status)
++			return ar->ab->resume_status;
 +	}
 +
  	ath12k_drain_tx(ah);
