@@ -1,0 +1,27 @@
+# This package kept evdi-dkms from building for its kernel, so that kernel is
+# left without evdi once it goes. Install evdi-dkms's copy for that kernel
+# only: every other kernel keeps whatever DKMS state it has.
+_evdi_kernel=linux-omarchy
+
+post_remove() {
+  command -v dkms >/dev/null || return 0
+
+  # tests/evdi-lockstep.sh runs this against a scratch tree.
+  local root=${EVDI_INSTALL_ROOT-}
+  local dir kver src ver out
+  for dir in "$root"/usr/lib/modules/*/; do
+    [[ -f $dir/pkgbase && $(<"$dir/pkgbase") == "$_evdi_kernel" ]] || continue
+    [[ -d $dir/build/include && -d $dir/kernel ]] || continue
+    kver=$(basename "$dir")
+    for src in "$root"/usr/src/evdi-*/dkms.conf; do
+      [[ -f $src ]] || continue
+      ver=${src%/dkms.conf}
+      ver=${ver##*/evdi-}
+      if ! out=$(dkms install "evdi/$ver" -k "$kver" 2>&1); then
+        echo "==> WARNING: evdi-dkms $ver did not install for $kver; DisplayLink has no evdi on this kernel until it does." >&2
+        printf '%s\n' "$out" | tail -n 5 >&2
+        echo "==> Try: sudo dkms install evdi/$ver -k $kver" >&2
+      fi
+    done
+  done
+}
