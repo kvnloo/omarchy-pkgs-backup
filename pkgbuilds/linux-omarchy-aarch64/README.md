@@ -973,3 +973,26 @@ PM to these three drivers.
 ### ASUS Zenbook A14 UX3407NA speaker digital ceiling (`3120`) and 3S amplifier profile (`3121`)
 
 `3120` adds `asus,zenbook-a14-ux3407na` to the `0 dB` (`84`) `WSA_RX* Digital Volume` ceiling in `sound/soc/qcom/x1e80100.c`, matching the Zenbook A16 (`2439`) and Zenbook 14 UX3480QA (`2973`), while keeping `PA Volume` at the upstream `6` cap. `3121` enables the `wsa884x` `3S`/4-ohm profile (`3117`, `min_gain = G_7P5_DB`) on `asus,zenbook-a14-ux3407na`, whose two WSA8845 amplifiers report `VPHX_SYS_EN_STATUS = 0x3` (3S). Verified bare-metal on `7.3.8-29-omarchy`: both amplifiers detect 3S cleanly with zero PA faults or SoundWire errors. Paired with `SectionDevice."Speaker".EnableSequence` in `alsa-ucm-conf` and `api.alsa.soft-mixer = true` in `asus-zenbook-a14-ux3407na-support`.
+
+### Lenovo Yoga Slim 7x Gen 11 embedded controller (`3130`–`3133`)
+
+The Yoga Slim 7x Gen 11 and the Yoga Slim 7 14Q8Y11 (`83QR`) have a Compal
+embedded controller at `0x70` on `i2c9`, with its events on TLMM GPIO 66. It is
+not the Qualcomm reference EC at `0x76`, so `qcom-hamoa-ec` does not drive it.
+
+- `3130`: the binding, Oleg Keri's, from linux-next (97b5b2c77672), without the
+  `MAINTAINERS` entry.
+- `3131`: the driver, Oleg Keri's, from mainline (f6f1e70a9d24): four or five
+  board thermistors and the fan speed in hwmon, the keyboard backlight, Fn lock,
+  and the mic mute and airplane mode keys. It does not control the fan.
+- `3132`: the mic mute LED, Oleg Keri's, from linux-next (16aec0b7322b).
+- `3133`: disable the EC interrupt across suspend. Without it an event raised
+  during sleep is read before the I2C bus is back, fails with `geni_i2c
+  a84000.i2c: error turning SE resources:-13` and waits for the EC's next
+  signal. Not sent upstream yet.
+
+Built as `EC_LENOVO_YOGA_SLIM7X_GEN11=m`. The nodes are in `linux-omarchy-dtbs`.
+Tested on an `83QR` with `7.3.8-26-omarchy` and the driver built out of tree: the
+keys, both lights and the temperatures work, and the fan speed goes from 0 to
+5700 rpm under load. Three of three resumes gave the error without `3133`, none
+of two with it. Drop `3130`, `3131` and `3132` when the kernel has them.
