@@ -974,7 +974,7 @@ PM to these three drivers.
 
 `3120` adds `asus,zenbook-a14-ux3407na` to the `0 dB` (`84`) `WSA_RX* Digital Volume` ceiling in `sound/soc/qcom/x1e80100.c`, matching the Zenbook A16 (`2439`) and Zenbook 14 UX3480QA (`2973`), while keeping `PA Volume` at the upstream `6` cap. `3121` enables the `wsa884x` `3S`/4-ohm profile (`3117`, `min_gain = G_7P5_DB`) on `asus,zenbook-a14-ux3407na`, whose two WSA8845 amplifiers report `VPHX_SYS_EN_STATUS = 0x3` (3S). Verified bare-metal on `7.3.8-29-omarchy`: both amplifiers detect 3S cleanly with zero PA faults or SoundWire errors. Paired with `SectionDevice."Speaker".EnableSequence` in `alsa-ucm-conf` and `api.alsa.soft-mixer = true` in `asus-zenbook-a14-ux3407na-support`.
 
-### Lenovo Yoga Slim 7x Gen 11 embedded controller (`3130`–`3133`)
+### Lenovo Yoga Slim 7x Gen 11 embedded controller (`3130`–`3134`)
 
 The Yoga Slim 7x Gen 11 and the Yoga Slim 7 14Q8Y11 (`83QR`) have a Compal
 embedded controller at `0x70` on `i2c9`, with its events on TLMM GPIO 66. It is
@@ -990,6 +990,10 @@ not the Qualcomm reference EC at `0x76`, so `qcom-hamoa-ec` does not drive it.
   during sleep is read before the I2C bus is back, fails with `geni_i2c
   a84000.i2c: error turning SE resources:-13` and waits for the EC's next
   signal. Not sent upstream yet.
+- `3134`: tell the EC about standby, as the `PEP0` `_DSM` in the `83QR`'s DSDT
+  does (EC RAM `0x09` bit 2, `0xa6` bits 6 and 7), so that the Fn lock light goes
+  off and the power light flashes. Only on the `83QR`. Not sent upstream yet. If
+  a sleeping laptop resets, drop this one first.
 
 Built as `EC_LENOVO_YOGA_SLIM7X_GEN11=m`. The nodes are in `linux-omarchy-dtbs`.
 Tested on an `83QR` with `7.3.8-26-omarchy` and the driver built out of tree: the
