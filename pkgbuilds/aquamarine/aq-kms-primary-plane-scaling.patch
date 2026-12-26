@@ -1,0 +1,69 @@
+diff --git a/src/backend/drm/impl/Atomic.cpp b/src/backend/drm/impl/Atomic.cpp
+index 1b3632f..e25cf94 100644
+--- a/src/backend/drm/impl/Atomic.cpp
++++ b/src/backend/drm/impl/Atomic.cpp
+@@ -102,6 +102,18 @@ Aquamarine::CDRMAtomicRequest::~CDRMAtomicRequest() {
+     }
+ }
+ 
++static std::optional<CBox> defaultPrimaryDstBox(const SP<CDRMFB>& fb, double modeW, double modeH) {
++    if (modeW <= 0.0 || modeH <= 0.0 || !fb || !fb->buffer)
++        return std::nullopt;
++    const auto fbSize = fb->buffer->size;
++    // Scale up smaller buffers to cover the CRTC; oversized buffers keep 1:1 crop unless the
++    // caller opts into hardware downscaling via COutputState::setScanoutGeometry(), so
++    // DRM_PLANE_NO_SCALING drivers never reject larger-to-smaller mode switches.
++    if (fbSize.x <= modeW && fbSize.y <= modeH && (fbSize.x < modeW || fbSize.y < modeH))
++        return CBox{0.0, 0.0, modeW, modeH};
++    return std::nullopt;
++}
++
+ // Restates every other enabled head at its current mode, so the kernel re-runs
+ // its global modeset check across all of them instead of only ours.
+ //
+@@ -159,8 +171,9 @@ bool Aquamarine::CDRMAtomicRequest::restateConnectors(SP<SDRMConnector> self) {
+             // head we are restating rather than ours.
+             const auto saved = conn;
+             conn             = c;
+-            planeProps(c->crtc->primary, c->crtc->primary->front, c->crtc->id, {}, c->atomic.colorRange, c->atomic.scanoutSrcBox, c->atomic.scanoutDstBox,
+-                       c->atomic.colorEncoding);
++            const auto primaryDst =
++                c->atomic.scanoutDstBox.has_value() ? c->atomic.scanoutDstBox : defaultPrimaryDstBox(c->crtc->primary->front, (double)mode.hdisplay, (double)mode.vdisplay);
++            planeProps(c->crtc->primary, c->crtc->primary->front, c->crtc->id, {}, c->atomic.colorRange, c->atomic.scanoutSrcBox, primaryDst, c->atomic.colorEncoding);
+             if (c->crtc->overlay && c->crtc->overlay->front && !c->crtc->overlay->front->dead && c->crtc->overlay->front->id)
+                 planeProps(c->crtc->overlay, c->crtc->overlay->front, c->crtc->id, {}, c->atomic.overlayColorRange, c->atomic.overlaySrcBox, c->atomic.overlayDstBox,
+                            c->atomic.overlayColorEncoding);
+@@ -461,7 +474,11 @@ void Aquamarine::CDRMAtomicRequest::addConnector(Hyprutils::Memory::CSharedPoint
+             add(connector->crtc->id, connector->crtc->props.values.vrr_enabled, (uint64_t)STATE.adaptiveSync);
+ 
+         if (!keepPicture && !data.overlayOnly) {
+-            planeProps(connector->crtc->primary, data.mainFB, connector->crtc->id, {}, STATE.colorRange, STATE.scanoutSrcBox, STATE.scanoutDstBox, STATE.colorEncoding);
++            const auto& MODE       = STATE.mode ? STATE.mode : STATE.customMode;
++            const auto  primaryDst = STATE.scanoutDstBox.has_value()
++                ? STATE.scanoutDstBox
++                : (MODE ? defaultPrimaryDstBox(data.mainFB, MODE->pixelSize.x, MODE->pixelSize.y) : std::nullopt);
++            planeProps(connector->crtc->primary, data.mainFB, connector->crtc->id, {}, STATE.colorRange, STATE.scanoutSrcBox, primaryDst, STATE.colorEncoding);
+ 
+             if (connector->output->supportsExplicit && (data.committed & COutputState::AQ_OUTPUT_STATE_EXPLICIT_IN_FENCE) && STATE.explicitInFence >= 0)
+                 add(connector->crtc->primary->id, connector->crtc->primary->props.values.in_fence_fd, STATE.explicitInFence);
+@@ -787,12 +804,16 @@ bool Aquamarine::CDRMAtomicImpl::prepareConnector(Hyprutils::Memory::CSharedPoin
+     }
+ 
+     if (!data.overlayOnly && (data.committed & COutputState::AQ_OUTPUT_STATE_DAMAGE) && connector->crtc->primary->props.values.fb_damage_clips && MODE) {
+-        if (data.damage.empty() || STATE.scanoutSrcBox.has_value() || STATE.scanoutDstBox.has_value())
++        const bool primaryScaled = data.mainFB && data.mainFB->buffer && data.mainFB->buffer->size != MODE->pixelSize;
++        if (data.damage.empty() || STATE.scanoutSrcBox.has_value() || STATE.scanoutDstBox.has_value() || primaryScaled)
+             data.atomic.fbDamage = 0;
+         else {
+-            TRACE(connector->backend->backend->log(AQ_LOG_TRACE, std::format("atomic drm: clipping damage to pixel size {}", MODE->pixelSize)));
+-            std::vector<pixman_box32_t> rects = data.damage.copy().intersect(CBox{{}, MODE->pixelSize}).getRects();
+-            if (drmModeCreatePropertyBlob(connector->backend->gpu->fd, rects.data(), sizeof(pixman_box32_t) * rects.size(), &data.atomic.fbDamage)) {
++            const auto DAMAGE_EXTENT = data.mainFB ? data.mainFB->buffer->size : MODE->pixelSize;
++            TRACE(connector->backend->backend->log(AQ_LOG_TRACE, std::format("atomic drm: clipping damage to fb size {}", DAMAGE_EXTENT)));
++            std::vector<pixman_box32_t> rects = data.damage.copy().intersect(CBox{{}, DAMAGE_EXTENT}).getRects();
++            if (rects.empty())
++                data.atomic.fbDamage = 0;
++            else if (drmModeCreatePropertyBlob(connector->backend->gpu->fd, rects.data(), sizeof(pixman_box32_t) * rects.size(), &data.atomic.fbDamage)) {
+                 connector->backend->backend->log(AQ_LOG_ERROR, "atomic drm: failed to create a damage blob");
+                 return false;
+             }
