@@ -24,12 +24,13 @@ Automatic upstream version bumps are held (`sync: false`) because `omarchy-hyprl
 
 ## Power efficiency, hardware video underlay, Retina scaling, and trackpad physics
 
-Five carried patches (`hypr-xwayland-fs-hidpi-opaque.patch`, `hypr-vrr-yuv-outfb-underlay-power.patch`, `hypr-23.9-23.10-power-wave.patch`, `hypr-23.11-23.12-hdr-browser-underlay.patch`, and `hypr-23.13-retina-trackpad-render-opt.patch`) preserve plugin ABI for `omarchy-hyprland-titlebars` (zero changes to `CWindow`, `CMonitor`, `IHyprRenderer`, or pass-element headers) and add:
+Six carried patches (`hypr-xwayland-fs-hidpi-opaque.patch`, `hypr-vrr-yuv-outfb-underlay-power.patch`, `hypr-23.9-23.10-power-wave.patch`, `hypr-23.11-23.12-hdr-browser-underlay.patch`, `hypr-23.13-retina-trackpad-render-opt.patch`, and `hypr-23.14-wayland-damage-subsurface-fixes.patch`) preserve plugin ABI for `omarchy-hyprland-titlebars` (zero changes to `CWindow`, `CMonitor`, `IHyprRenderer`, or pass-element headers) and add:
 
 - Initial XWayland `_NET_WM_STATE_FULLSCREEN` preservation (respecting pre-map `REMOVE` client messages and property deletion), HiDPI opaque checks, subsurface direct scanout, and on-demand CTM transitions.
 - Hardware-scaled YUV (`NV12`/`P010`) direct scanout and windowed/browser transparent-hole underlay plane promotion (with `DRM_PLANE_TYPE_OVERLAY` / `overlayIsUnderlay()` from `aquamarine>=0.16.0-2.5`, Apple DCP limits scoped to `apple` DRM), Direct-to-outFB rendering, and Vulkan scanout modifier filtering.
 - 0 Hz idle timer disarm (re-armed on `config.reloaded` and `config.props_refreshed`), animation tick pacing, layer `decoration:blur:xray` parity, SDR FP16 offload, rounded interior fast path, and idle unfocused frame callback throttling (configurable via `AURORA_IDLE_FPS`, set `AURORA_IDLE_FPS=0` to disable).
 - Opt-in 2× Retina supersampling (hardware KMS scaling + 2-pass GPU downscale), macOS-style workspace swipe and scrolling-tape trackpad gesture physics, and render optimizations (reduced CM SFU work, interior border/shadow pass culling, and small opaque damage snapping).
+- ABI-safe (`.cpp`-only) Wayland compositor correctness fixes: `WLSurface::computeDamage()` `wp_viewport.source` scaling and origin translation at HiDPI, double-buffered `wl_subsurface` position/z-order and synced subsurface acquire-fence barrier (preventing silently dropped damage on fence unlock), skipping window corner rounding on interior subsurfaces and fixing cropped `calculateUVForSurface()` `uvBR` math, immutable `CSinglePixelBuffer` texture reuse and 1×1 SHM empty-damage handling, and preserving `LOCK_REASON_FENCE` in `m_renderUnfocusedTimer`.
 
 ## x86_64
 

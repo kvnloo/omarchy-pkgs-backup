@@ -89,7 +89,8 @@ source=("$_archive.tar.gz::$url/releases/download/v$pkgver/source-v$pkgver.tar.g
         hypr-vrr-yuv-outfb-underlay-power.patch
         hypr-23.9-23.10-power-wave.patch
         hypr-23.11-23.12-hdr-browser-underlay.patch
-        hypr-23.13-retina-trackpad-render-opt.patch)
+        hypr-23.13-retina-trackpad-render-opt.patch
+        hypr-23.14-wayland-damage-subsurface-fixes.patch)
 sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d'
             '26d62139b8ae55e286bcdff1838a6bc01a021d8f1039b40b8fa523df83f61610'
             '8fa0f57dc1b3246ab4e30ae81419150f4af7767fb31e739e36c824c6d99fab73'
@@ -109,7 +110,8 @@ sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d'
             'b00c507880257d2608ab6d09f0806ee66be7fce1a5b6820bb16d3704cbf388c7'
             '04e66bc9fc45182a09bc62498c99e45d60b768da4d4ac7be302acbd263bcfb32'
             'e294d3a30de5d3548abd3866956f625119f441b5e509b9e8db72fd60e574edda'
-            '00d0ac4c584ef326b16a9caeffbb85753e437aa3730063104efc9296240e8437')
+            '00d0ac4c584ef326b16a9caeffbb85753e437aa3730063104efc9296240e8437'
+            '2d5b7791f12bd45d80e69e86c746bbcabb3e2cfd0b4818ca84e85b14fd47e774')
 
 prepare() {
 	ln -sf hyprland-source "$_archive"
@@ -159,6 +161,8 @@ prepare() {
 	patch -Np1 --fuzz=0 -i "$srcdir/hypr-23.11-23.12-hdr-browser-underlay.patch"
 	# 2x Retina supersampling (hardware KMS + 2-pass GPU downscale), macOS-style trackpad gesture & scrolling physics, and CM SFU / interior border-shadow / small opaque damage optimizations
 	patch -Np1 --fuzz=0 -i "$srcdir/hypr-23.13-retina-trackpad-render-opt.patch"
+	# ABI-safe (.cpp-only) Wayland compositor fixes: viewport damage scaling, double-buffered synced subsurface fences/z-order, interior subsurface rounding & cropped UV math, single-pixel texture reuse, and unfocused timer fence preservation
+	patch -Np1 --fuzz=0 -i "$srcdir/hypr-23.14-wayland-damage-subsurface-fixes.patch"
 	sed -i -e '/^release:/{n;s/-D/-DCMAKE_SKIP_RPATH=ON -D/}' Makefile
 	sed -i -e '/find_package.glaze/s/7...<8 //' {.,hyprpm,start}/CMakeLists.txt
 }
