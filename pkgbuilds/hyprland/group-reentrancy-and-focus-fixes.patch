@@ -1,0 +1,196 @@
+Fix group reentrancy, iterator invalidation, and focus updates
+
+1. In CGroup::remove(), decrement m_current whenever the removed window
+   is still attached to this group (w->grouping().group() == m_self)
+   and m_current >= *idx && m_current > 0 (including index 0), so
+   closing the first member of a 3+ window group keeps the focused
+   member active and a reentrant remove(w) does not double-decrement.
+2. Bail out of CGroup::remove() if a callback already removed w before
+   REMOVING_GROUP / switchTargets(), erase by pointer
+   (std::erase(m_windows, w)), clamp m_current afterward, null-check
+   GROUPBAR when disable_when_only is enabled, and guard
+   m_target->space() before reassigning w.
+3. Retain the group, snapshot m_windows, lock each weak pointer, and
+   revalidate group membership before and after synchronous callbacks in
+   CGroup::updateWindowVisibility(), CGroup::updateWorkspace(), and
+   CWindowGroupTarget::setFloating(); guard recalc/damageEntire on
+   !m_windows.empty() and check live current() per iteration.
+4. Backport hyprwm/Hyprland#17249: call
+   Desktop::focusState()->resetWindowFocus() in CWindow::destroyWindow()
+   instead of calling .reset() on temporary shared pointers returned by
+   value.
+
+diff --git i/src/desktop/view/Group.cpp w/src/desktop/view/Group.cpp
+--- i/src/desktop/view/Group.cpp
++++ w/src/desktop/view/Group.cpp
+@@ -243,7 +243,7 @@
+     if (!idx)
+         return;
+ 
+-    if ((m_current >= *idx && idx != 0) || (m_current >= m_windows.size() - 1 && m_current > 0))
++    if (w->grouping().group() == m_self && m_current >= *idx && m_current > 0)
+         m_current--;
+ 
+     auto g = m_self.lock(); // keep ref to avoid uaf after membership is detached
+@@ -254,6 +254,9 @@
+     w->setInputBlocked(FOCUS_BLOCK_GROUP_INACTIVE, false);
+     *w->presentation().alpha(WINDOW_ALPHA_LAYOUT) = 1.F;
+ 
++    if (std::ranges::find(m_windows, w) == m_windows.end())
++        return;
++
+     const bool REMOVING_GROUP = m_windows.size() <= 1;
+ 
+     if (REMOVING_GROUP) {
+@@ -262,14 +265,18 @@
+     }
+ 
+     // we do it after the above because switchTargets expects this to be a valid group
+-    m_windows.erase(m_windows.begin() + *idx);
++    std::erase(m_windows, w);
++    if (m_windows.empty())
++        m_current = 0;
++    else if (m_current >= m_windows.size())
++        m_current = m_windows.size() - 1;
+ 
+     // if groupbar:disable_when_only is enabled and there is only one group member left, we need to fix its size because it will lose its groupbar.
+     static auto PDISABLE = CConfigValue<Config::BOOL>("group:groupbar:disable_when_only");
+     if (*PDISABLE && m_windows.size() == 1) {
+         if (const auto REMAINING_MEMBER = m_windows.at(0).lock()) {
+-            const auto GROUPBAR = REMAINING_MEMBER->presentation().decoration(DECORATION_GROUPBAR);
+-            GROUPBAR->updateWindow(REMAINING_MEMBER);
++            if (const auto GROUPBAR = REMAINING_MEMBER->presentation().decoration(DECORATION_GROUPBAR))
++                GROUPBAR->updateWindow(REMAINING_MEMBER);
+             g_pDecorationPositioner->forceRecalcFor(REMAINING_MEMBER);
+         }
+     }
+@@ -294,7 +301,8 @@
+         // We don't need to assign a window to a new space if we intend to unmap it
+         if (reason == REMOVE_FROM_GROUP_REASON_UNMAP_WINDOW)
+             return;
+-        w->windowTarget()->assignToSpace(m_target->space(), focalPoint);
++        if (const auto SPACE = m_target->space())
++            w->windowTarget()->assignToSpace(SPACE, focalPoint);
+     }
+ }
+ 
+@@ -412,24 +420,31 @@
+ }
+ 
+ void CGroup::updateWindowVisibility() {
+-    for (size_t i = 0; i < m_windows.size(); ++i) {
+-        if (i == m_current) {
+-            auto& x = m_windows.at(i);
+-            x->setInputBlocked(FOCUS_BLOCK_GROUP_INACTIVE, false);
+-            *x->presentation().alpha(WINDOW_ALPHA_LAYOUT) = 1.F;
+-            x->m_ruleApplicator->propertiesChanged(Desktop::Rule::RULE_PROP_GROUP | Desktop::Rule::RULE_PROP_ON_WORKSPACE);
+-            x->presentation().updateDecorations();
+-            x->presentation().refreshValues();
++    const auto SELF    = m_self.lock();
++    const auto WINDOWS = m_windows;
++    for (const auto& ref : WINDOWS) {
++        const auto X = ref.lock();
++        if (!X || X->grouping().group() != m_self)
++            continue;
++
++        if (X == current()) {
++            X->setInputBlocked(FOCUS_BLOCK_GROUP_INACTIVE, false);
++            *X->presentation().alpha(WINDOW_ALPHA_LAYOUT) = 1.F;
++            X->m_ruleApplicator->propertiesChanged(Desktop::Rule::RULE_PROP_GROUP | Desktop::Rule::RULE_PROP_ON_WORKSPACE);
++            if (X->grouping().group() != m_self)
++                continue;
++            X->presentation().updateDecorations();
++            X->presentation().refreshValues();
+         } else {
+-            auto& x = m_windows.at(i);
+-            x->setInputBlocked(FOCUS_BLOCK_GROUP_INACTIVE, true);
+-            *x->presentation().alpha(WINDOW_ALPHA_LAYOUT) = 0.F;
++            X->setInputBlocked(FOCUS_BLOCK_GROUP_INACTIVE, true);
++            *X->presentation().alpha(WINDOW_ALPHA_LAYOUT) = 0.F;
+         }
+     }
+ 
+-    m_target->recalc();
+-
+-    m_target->damageEntire();
++    if (!m_windows.empty()) {
++        m_target->recalc();
++        m_target->damageEntire();
++    }
+ }
+ 
+ size_t CGroup::size() const {
+@@ -462,12 +477,20 @@
+     if (!ws)
+         return;
+ 
+-    for (const auto& w : windows()) {
+-        w->m_monitor = ws->m_monitor;
+-        w->moveToWorkspace(ws);
+-        w->updateToplevel();
+-        w->presentation().updateDecorations();
+-        w->windowTarget()->setSpaceGhost(ws->space());
++    const auto SELF    = m_self.lock();
++    const auto WINDOWS = windows();
++    for (const auto& ref : WINDOWS) {
++        const auto WINDOW = ref.lock();
++        if (!WINDOW || WINDOW->grouping().group() != m_self)
++            continue;
++
++        WINDOW->m_monitor = ws->m_monitor;
++        WINDOW->moveToWorkspace(ws);
++        if (WINDOW->grouping().group() != m_self)
++            continue;
++        WINDOW->updateToplevel();
++        WINDOW->presentation().updateDecorations();
++        WINDOW->windowTarget()->setSpaceGhost(ws->space());
+     }
+ }
+ 
+diff --git i/src/desktop/view/window/Window.cpp w/src/desktop/view/window/Window.cpp
+--- i/src/desktop/view/window/Window.cpp
++++ w/src/desktop/view/window/Window.cpp
+@@ -1828,10 +1828,8 @@
+     m_stateTracker->stop();
+     m_swallowing->onDestroy();
+ 
+-    if (m_self.lock() == Desktop::focusState()->window()) {
+-        Desktop::focusState()->window().reset();
+-        Desktop::focusState()->surface().reset();
+-    }
++    if (m_self.lock() == Desktop::focusState()->window())
++        Desktop::focusState()->resetWindowFocus();
+ 
+     wlSurface()->unassign();
+ 
+diff --git i/src/layout/target/WindowGroupTarget.cpp w/src/layout/target/WindowGroupTarget.cpp
+--- i/src/layout/target/WindowGroupTarget.cpp
++++ w/src/layout/target/WindowGroupTarget.cpp
+@@ -5,6 +5,7 @@
+ #include "WindowTarget.hpp"
+ #include "Target.hpp"
+ 
++#include "../../desktop/view/window/WindowGroupMembership.hpp"
+ #include "../../render/Renderer.hpp"
+ 
+ using namespace Layout;
+@@ -47,8 +48,17 @@
+ }
+ 
+ void CWindowGroupTarget::setFloating(bool x) {
+-    for (const auto& w : m_group->windows()) {
+-        w->windowTarget()->setFloating(x);
++    const auto GROUP = m_group.lock();
++    if (!GROUP)
++        return;
++
++    const auto WINDOWS = GROUP->windows();
++    for (const auto& ref : WINDOWS) {
++        const auto WINDOW = ref.lock();
++        if (!WINDOW || WINDOW->grouping().group() != GROUP)
++            continue;
++
++        WINDOW->windowTarget()->setFloating(x);
+     }
+ }
+ 
