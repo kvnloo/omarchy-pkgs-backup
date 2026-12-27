@@ -1012,3 +1012,7 @@ and sound came back each time. Sound also came back on a Samsung Galaxy Book4
 Edge 16 (X1E-84-100, WSA883x) and an ASUS Vivobook 14 X1407QA (X1-26-100,
 WSA8845).
 Not sent upstream yet.
+
+### Single-genpd OPP `required-opps` precedence (`3138`)
+
+`3138` is Ramon Jesus Miranda's fix (`https://lore.kernel.org/r/20261210223715.3899989-1-ramonjesusmiranda@gmail.com`) in `drivers/opp/core.c`. With a single PM domain, genpd makes a device its own required device, so `_set_opp()` called both `_set_required_opps()` and `_set_opp_level()` on the same domain; on upward scaling, `opp-level` (PCIe link generation `1`–`4`) overwrote the RPMh CX corner from `required-opps`. Skipping `_set_opp_level()` when `dev` is in `opp_table->required_devs` unblocks Val Packett's Hamoa `pcie4`/`pcie5`/`pcie6a` OPP tables (`linux-omarchy-dtbs` `0166`), which `#2342` left out of `#2042` because of this bug.
