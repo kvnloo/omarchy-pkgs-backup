@@ -1012,3 +1012,7 @@ and sound came back each time. Sound also came back on a Samsung Galaxy Book4
 Edge 16 (X1E-84-100, WSA883x) and an ASUS Vivobook 14 X1407QA (X1-26-100,
 WSA8845).
 Not sent upstream yet.
+
+### Qualcomm WCN7850 ASPM L1.2 (`3138`)
+
+`3138` disables `PCI_EXP_DEVCTL2_LTR_EN` on Qualcomm WCN7850 (`17cb:1107`) in `drivers/pci/quirks.c` (`DECLARE_PCI_FIXUP_FINAL` and `DECLARE_PCI_FIXUP_RESUME_EARLY`). The WCN7850 firmware reports an LTR value just below `LTR_L1.2_THRESHOLD`, trapping the link in L1.1 instead of L1.2; Windows avoids this because ACPI `_OSC` does not grant LTR control. Measured on a Surface Pro 11 LCD (`X1P-64-100`, `7.3.8-36-omarchy`): clearing `LTR_EN` flipped `pcie@1c08000` from `L1.1 +9,906` / `L1.2 +0` to `L1.1 +0` / `L1.2 +10,580` over 120 s idle, allowed `vreg_l3i_0p8` (`1c0e000.phy-vdda-phy`) to enter `standby`, and stayed in L1.2 after a 2-hour `deep` suspend/resume cycle.
