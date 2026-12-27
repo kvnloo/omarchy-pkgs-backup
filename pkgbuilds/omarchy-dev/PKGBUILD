@@ -1,13 +1,13 @@
 # Maintainer: Ryan Hughes <ryan@omarchy.org>
 pkgname='omarchy-dev'
-pkgver=4.6.0.r9777.g37a4a57
+pkgver=4.6.0.r9810.gc344dcd
 pkgrel=1
 # Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
 # every quattro tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
 # is the branch's total commit count, not the distance from the last tag: the
 # published history used the total, and pacman must never see it go down.
-_commit=37a4a5771043da9f62279b8ce4d20dab10e16d78
+_commit=c344dcd8474018e8fecd9ac5f9cb9eff20fd847d
 pkgdesc='Beautiful, modern, and opinionated Arch Linux by DHH (quattro branch tip)'
 # The payload is architecture-independent, but the dependency set is not: the
 # boot stack differs per architecture (see depends_x86_64 / depends_aarch64),
@@ -76,15 +76,17 @@ depends_aarch64=(
 
 makedepends=(
   'git'
+  'go'
 )
 
 install='omarchy-dev.install'
+options=('!debug')
 
 # Source: the pinned quattro commit. Set OMARCHY_SRC=/path/to/checkout to
 # build from a local source tree instead (mirrors omarchy-zsh/omarchy-fish DX);
 # the arrays are emptied below so nothing is downloaded in that case.
 source=("omarchy::git+https://github.com/omacom/omarchy.git#commit=${_commit}")
-sha256sums=('25b88cbc9360159a1ba9418556ad6c62c797ed576b8e5c7aa11174cfc69e1323')
+sha256sums=('c02549623225209825fd7ba8e5b88b2e2247c04737830bede23c9fa4cee52695')
 if [[ -n "${OMARCHY_SRC:-}" ]]; then
   source=()
   sha256sums=()
@@ -98,6 +100,14 @@ prepare() {
     # cp -a keeps the checkout's modes; normalize umask-0002 checkouts to
     # standard 0644/0755 modes without following symlinks.
     chmod -R u+rwX,go=rX "$srcdir/omarchy"
+  fi
+}
+
+build() {
+  # Circle's core. Conditional until no pinned source predates it.
+  if [[ -d $srcdir/omarchy/circle ]]; then
+    cd "$srcdir/omarchy/circle"
+    CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o build/omarchy-circle-core .
   fi
 }
 
@@ -149,6 +159,9 @@ package() {
     install -Dm755 "$bin" "$pkgdir/usr/bin/$base"
     ln -s "/usr/bin/$base" "$pkgdir/usr/share/omarchy/bin/$base"
   done
+  if [[ -d circle ]]; then
+    install -Dm755 circle/build/omarchy-circle-core "$pkgdir/usr/bin/omarchy-circle-core"
+  fi
 
   install -d "$pkgdir/usr/share/omarchy"
 
