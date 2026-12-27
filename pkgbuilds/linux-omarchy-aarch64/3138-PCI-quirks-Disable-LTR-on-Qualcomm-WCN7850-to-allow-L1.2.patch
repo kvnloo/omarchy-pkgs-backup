@@ -17,13 +17,13 @@ survived a 2-hour deep suspend/resume cycle with L1.2 active afterward.
 
 Assisted-by: Gemini via Antigravity CLI
 ---
- drivers/pci/quirks.c | 17 +++++++++++++++++
- 1 file changed, 17 insertions(+)
+ drivers/pci/quirks.c | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
 
 diff --git a/drivers/pci/quirks.c b/drivers/pci/quirks.c
 --- a/drivers/pci/quirks.c
 +++ b/drivers/pci/quirks.c
-@@ -6502,3 +6502,20 @@
+@@ -6502,3 +6502,19 @@
  DECLARE_PCI_FIXUP_FINAL(PCI_VENDOR_ID_GLI, 0x9750, pci_mask_replay_timer_timeout);
  DECLARE_PCI_FIXUP_FINAL(PCI_VENDOR_ID_GLI, 0x9755, pci_mask_replay_timer_timeout);
  #endif
@@ -38,7 +38,6 @@ diff --git a/drivers/pci/quirks.c b/drivers/pci/quirks.c
 +{
 +	pcie_capability_clear_word(pdev, PCI_EXP_DEVCTL2,
 +				   PCI_EXP_DEVCTL2_LTR_EN);
-+	pci_info(pdev, "LTR disabled to allow ASPM L1.2\n");
 +}
 +DECLARE_PCI_FIXUP_FINAL(PCI_VENDOR_ID_QCOM, 0x1107,
 +			quirk_wcn7850_disable_ltr);
