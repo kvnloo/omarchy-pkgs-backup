@@ -1,7 +1,7 @@
 # Maintainer: Ryan Hughes <ryan@omarchy.org>
 pkgname='omarchy-dev'
 pkgver=4.6.0.r9959.g004bdad
-pkgrel=1
+pkgrel=2
 # Pinned by the upstream watch in .omarchy/package.json (bin/sync-upstream):
 # every quattro tip becomes a commit pin here, so the package is versioned,
 # checksummed and built exactly like a release, just more often. The r-number
@@ -43,6 +43,7 @@ depends=(
   'git'
   'perl' # /usr/bin/omarchy-shell invokes perl directly
   'omarchy-speedtest' # omarchy-network-speedtest runs its client
+  'bubblewrap' # omarchy-decode-sandbox decodes theme media inside it
 
   # Update availability checks (checkupdates from pacman-contrib uses fakeroot)
   'fakeroot'
