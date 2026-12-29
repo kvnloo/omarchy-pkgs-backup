@@ -186,7 +186,7 @@ _package-nvidia-open() {
   pkgdesc="NVIDIA open kernel modules for the $pkgdesc kernel"
   license=('MIT AND GPL-2.0-only')
   depends=(
-    "linux-omarchy-eevdf=1:7.3.11-1"
+    "linux-omarchy-eevdf=1:7.3.11-2"
     "nvidia-utils=$_nvidiaver"
   )
   provides=(
@@ -219,7 +219,7 @@ _package-nvidia-580xx() {
   pkgdesc="NVIDIA 580xx kernel modules for the $pkgdesc kernel"
   license=('LicenseRef-NVIDIA-Driver-License-Agreement')
   depends=(
-    "linux-omarchy-eevdf=1:7.3.11-1"
+    "linux-omarchy-eevdf=1:7.3.11-2"
     "nvidia-580xx-utils=$_nvidia580ver"
   )
   provides=(
@@ -255,7 +255,7 @@ _package-ipu7() {
   pkgdesc="Intel IPU7 MIPI camera kernel modules for the $pkgdesc kernel"
   license=('GPL-2.0-or-later')
   depends=(
-    "linux-omarchy-eevdf=1:7.3.11-1"
+    "linux-omarchy-eevdf=1:7.3.11-2"
   )
   provides=(
     IPU7-DRIVERS-MODULE
@@ -290,7 +290,7 @@ _package-v4l2loopback() {
   pkgdesc="v4l2loopback kernel module for the $pkgdesc kernel"
   license=('GPL-2.0-or-later')
   depends=(
-    "linux-omarchy-eevdf=1:7.3.11-1"
+    "linux-omarchy-eevdf=1:7.3.11-2"
   )
   provides=(
     V4L2LOOPBACK-MODULE
@@ -317,7 +317,7 @@ _package-openrazer() {
   pkgdesc="OpenRazer kernel modules for the $pkgdesc kernel"
   license=('GPL-2.0-or-later')
   depends=(
-    "linux-omarchy-eevdf=1:7.3.11-1"
+    "linux-omarchy-eevdf=1:7.3.11-2"
   )
   provides=(
     OPENRAZER-MODULE
@@ -346,7 +346,7 @@ _package-xpadneo() {
   pkgdesc="xpadneo Bluetooth Xbox controller module for the $pkgdesc kernel"
   license=('GPL-2.0-only')
   depends=(
-    "linux-omarchy-eevdf=1:7.3.11-1"
+    "linux-omarchy-eevdf=1:7.3.11-2"
   )
   provides=(
     XPADNEO-MODULE
